@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
+import { supabase } from "./lib/supabase";
 
-type AuthMode = "login" | "signup";
+type AuthMode = "login" | "signup" | "recovery";
 
 function EdgeMark() {
   return (
@@ -32,8 +33,11 @@ export default function App() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [notice, setNotice] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   const isSignup = mode === "signup";
+  const isRecovery = mode === "recovery";
+  const redirectUrl = `${window.location.origin}${import.meta.env.BASE_URL}`;
 
   function switchMode(nextMode: AuthMode) {
     setMode(nextMode);
@@ -42,7 +46,7 @@ export default function App() {
     setConfirmPassword("");
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setNotice("");
 
@@ -51,7 +55,7 @@ export default function App() {
       return;
     }
 
-    if (password.length < 8) {
+    if (!isRecovery && password.length < 8) {
       setNotice("Use a password with at least 8 characters.");
       return;
     }
@@ -61,11 +65,48 @@ export default function App() {
       return;
     }
 
-    setNotice(
-      isSignup
-        ? "Your details look good. Account creation will be available when secure authentication is connected."
-        : "Your details look good. Sign-in will be available when secure authentication is connected."
-    );
+    setIsLoading(true);
+
+    try {
+      if (isRecovery) {
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: redirectUrl,
+        });
+        if (error) throw error;
+        setNotice("If an account exists for that email, a password recovery link has been sent.");
+        return;
+      }
+
+      if (isSignup) {
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: {
+            data: { full_name: name.trim() },
+            emailRedirectTo: redirectUrl,
+          },
+        });
+        if (error) throw error;
+        setNotice(
+          data.session
+            ? "Your EDGE account has been created and you're signed in. Onboarding is the next step."
+            : "Your account has been created. Check your email for the confirmation link."
+        );
+        return;
+      }
+
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (error) throw error;
+      setNotice("You're signed in successfully. Your EDGE onboarding is the next step.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Something went wrong. Please try again.";
+      setNotice(message);
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (
@@ -102,15 +143,23 @@ export default function App() {
         <header className="mobile-brand"><Brand /></header>
         <div className="auth-content">
           <div className="auth-heading">
-            <span className="auth-kicker">{isSignup ? "START WITH A PLAN" : "WELCOME BACK"}</span>
-            <h2>{isSignup ? "Create your account" : "Good to have you back."}</h2>
-            <p>{isSignup ? "Set up your EDGE profile and take control of your trading process." : "Sign in to continue building a more disciplined trading process."}</p>
+            <span className="auth-kicker">{isSignup ? "START WITH A PLAN" : isRecovery ? "ACCOUNT RECOVERY" : "WELCOME BACK"}</span>
+            <h2>{isSignup ? "Create your account" : isRecovery ? "Reset your password." : "Good to have you back."}</h2>
+            <p>
+              {isSignup
+                ? "Set up your EDGE profile and take control of your trading process."
+                : isRecovery
+                  ? "Enter your account email and we'll send you a secure recovery link."
+                  : "Sign in to continue building a more disciplined trading process."}
+            </p>
           </div>
 
-          <div className="auth-switch" role="tablist" aria-label="Account access">
-            <button type="button" role="tab" aria-selected={!isSignup} className={!isSignup ? "active" : ""} onClick={() => switchMode("login")}>Log in</button>
-            <button type="button" role="tab" aria-selected={isSignup} className={isSignup ? "active" : ""} onClick={() => switchMode("signup")}>Get started</button>
-          </div>
+          {!isRecovery && (
+            <div className="auth-switch" role="tablist" aria-label="Account access">
+              <button type="button" role="tab" aria-selected={!isSignup} className={!isSignup ? "active" : ""} onClick={() => switchMode("login")}>Log in</button>
+              <button type="button" role="tab" aria-selected={isSignup} className={isSignup ? "active" : ""} onClick={() => switchMode("signup")}>Get started</button>
+            </div>
+          )}
 
           <form className="auth-form" onSubmit={handleSubmit}>
             {isSignup && (
@@ -125,13 +174,15 @@ export default function App() {
               <input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required />
             </label>
 
-            <label className="field">
-              <span>Password</span>
-              <div className="password-wrap">
-                <input type={showPassword ? "text" : "password"} autoComplete={isSignup ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" minLength={8} required />
-                <button className="show-password" type="button" onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? "Hide" : "Show"}</button>
-              </div>
-            </label>
+            {!isRecovery && (
+              <label className="field">
+                <span>Password</span>
+                <div className="password-wrap">
+                  <input type={showPassword ? "text" : "password"} autoComplete={isSignup ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" minLength={8} required />
+                  <button className="show-password" type="button" onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? "Hide" : "Show"}</button>
+                </div>
+              </label>
+            )}
 
             {isSignup && (
               <label className="field">
@@ -142,19 +193,32 @@ export default function App() {
 
             {notice && <div className="notice" role="status">{notice}</div>}
 
-            <button className="submit-button" type="submit">
-              <span>{isSignup ? "Create account" : "Log in to EDGE"}</span>
+            <button className="submit-button" type="submit" disabled={isLoading}>
+              <span>
+                {isLoading
+                  ? "Please wait..."
+                  : isSignup
+                    ? "Create account"
+                    : isRecovery
+                      ? "Send recovery link"
+                      : "Log in to EDGE"}
+              </span>
               <span className="button-arrow" aria-hidden="true">↗</span>
             </button>
           </form>
 
-          {!isSignup && <button className="forgot-link" type="button" onClick={() => setNotice("Password recovery will be available when secure authentication is connected.")}>Forgot password?</button>}
+          {!isSignup && !isRecovery && (
+            <button className="forgot-link" type="button" onClick={() => switchMode("recovery")}>Forgot password?</button>
+          )}
+          {isRecovery && (
+            <button className="forgot-link" type="button" onClick={() => switchMode("login")}>Back to log in</button>
+          )}
 
           <div className="secure-note">
             <span className="secure-icon" aria-hidden="true">◇</span>
             <span>Your trading journey. Your data. Your control.</span>
           </div>
-          <p className="demo-note">Preview interface · Secure authentication is not connected yet.</p>
+          <p className="demo-note">Connected to YEMZY EDGE secure authentication.</p>
         </div>
         <footer className="auth-footer">
           <span>Built for deliberate traders.</span>
