@@ -91,7 +91,7 @@ function JournalWorkspace({ page, onNavigate, onBack }: {
           ? "Take your time. Capture what you saw, why you acted, how you managed the trade and what you learned."
           : selected?.description || "This journal workspace is being prepared."}</p>
         {isAdd ? (
-          <AddTradeJournal tradeId={editingTradeId} onSaved={() => setEditingTradeId(null)} onBack={() => { setEditingTradeId(null); onBack(); }} />
+          <AddTradeJournal tradeId={editingTradeId} onBack={() => { setEditingTradeId(null); onBack(); }} />
         ) : page === "history" ? (
           <TradeHistory onAdd={() => { setEditingTradeId(null); onNavigate("add"); }} onEdit={(id) => { setEditingTradeId(id); onNavigate("add"); }} />
         ) : (
