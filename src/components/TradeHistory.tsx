@@ -1,0 +1,63 @@
+import { useEffect, useState } from "react";
+import { supabase } from "../lib/supabase";
+
+type TradeRow = {
+  id: string;
+  instrument: string;
+  market: string;
+  direction: string;
+  status: string;
+  opened_at: string;
+  net_result: number | string | null;
+  result_currency: string | null;
+  account_currency: string;
+  account_name: string;
+};
+
+export default function TradeHistory({ onAdd }: { onAdd: () => void }) {
+  const [trades, setTrades] = useState<TradeRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      setLoading(true);
+      setError("");
+      const { data, error: queryError } = await supabase
+        .from("trading_journal_trades")
+        .select("id,instrument,market,direction,status,opened_at,net_result,result_currency,account_currency,account_name")
+        .order("opened_at", { ascending: false });
+      if (!active) return;
+      if (queryError) setError("Your trade history could not be loaded. Please refresh and try again.");
+      else setTrades((data || []) as TradeRow[]);
+      setLoading(false);
+    }
+    void load();
+    return () => { active = false; };
+  }, []);
+
+  const money = (amount: number | string | null, currency: string | null) => {
+    if (amount === null || amount === undefined) return "Result not recorded";
+    const number = Number(amount);
+    if (!Number.isFinite(number)) return "Result not recorded";
+    return new Intl.NumberFormat(undefined, { style: "currency", currency: currency || "USD", maximumFractionDigits: 2 }).format(number);
+  };
+
+  return (
+    <div className="trade-history-preview">
+      <div className="trade-history-intro"><span className="section-kicker">YOUR RECORDED TRADES</span><h2>Your trade history.</h2><p>Only trades saved to your private journal appear here. Open trades are kept separate from completed results.</p></div>
+      {loading ? <div className="trade-history-empty"><strong>Loading your trade records…</strong></div> :
+        error ? <div className="trade-history-empty" role="alert"><strong>{error}</strong></div> :
+        trades.length === 0 ? <div className="trade-history-empty"><span>▤</span><strong>No trade journals yet</strong><p>Your saved trades will appear here. No sample trades or made-up results.</p><button type="button" className="journal-primary-button" onClick={onAdd}>Add your first trade</button></div> :
+        <div className="trade-history-list">
+          {trades.map(trade => <article className="trade-history-row" key={trade.id}>
+            <div className="trade-history-symbol"><strong>{trade.instrument}</strong><small>{trade.market} · {trade.account_name}</small></div>
+            <div className="trade-history-direction"><strong>{trade.direction}</strong><small>{new Date(trade.opened_at).toLocaleString()}</small></div>
+            <span className={trade.status === "Open" ? "trade-history-status is-open" : "trade-history-status is-closed"}>{trade.status}</span>
+            <strong className="trade-history-result">{trade.status === "Open" ? "Open position" : money(trade.net_result, trade.result_currency || trade.account_currency)}</strong>
+          </article>)}
+        </div>}
+    </div>
+  );
+}
