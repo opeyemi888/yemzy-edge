@@ -64,6 +64,41 @@ function ComingSoon({ section, onHome }: { section: Section; onHome: () => void 
 
 type JournalPageKey = "overview" | "add" | "calendar" | "history" | "reviews" | "integrations";
 
+type EdgeRoute = { section: Section; journalPage: JournalPageKey };
+
+function routeFromPath(pathname: string): EdgeRoute {
+  const basePath = import.meta.env.BASE_URL.endsWith("/")
+    ? import.meta.env.BASE_URL
+    : `${import.meta.env.BASE_URL}/`;
+  const relativePath = pathname.startsWith(basePath)
+    ? pathname.slice(basePath.length)
+    : pathname.replace(/^\\/+/, "");
+  const segments = relativePath.split("/").filter(Boolean);
+  const section = segments[0]?.toLowerCase();
+
+  if (section === "journal") {
+    const requestedPage = segments[1] as JournalPageKey | undefined;
+    const pages: JournalPageKey[] = ["add", "calendar", "history", "reviews", "integrations"];
+    return { section: "Journal", journalPage: requestedPage && pages.includes(requestedPage) ? requestedPage : "overview" };
+  }
+  if (section === "markets") return { section: "Markets", journalPage: "overview" };
+  if (section === "plans") return { section: "Plans", journalPage: "overview" };
+  if (section === "more") return { section: "More", journalPage: "overview" };
+  return { section: "Home", journalPage: "overview" };
+}
+
+function getInitialPath(): string {
+  const fallbackRoute = new URLSearchParams(window.location.search).get("__edge_route");
+  if (fallbackRoute) {
+    const basePath = import.meta.env.BASE_URL.endsWith("/")
+      ? import.meta.env.BASE_URL
+      : `${import.meta.env.BASE_URL}/`;
+    const restoredPath = `${basePath}${fallbackRoute.replace(/^\\/+/, "")}`;
+    window.history.replaceState({}, "", restoredPath);
+  }
+  return window.location.pathname;
+}
+
 function JournalWorkspace({ page, onNavigate, onBack }: {
   page: JournalPageKey;
   onNavigate: (next: JournalPageKey) => void;
@@ -197,9 +232,8 @@ function PerformanceChart() {
   );
 }
 
-function Dashboard({ session, onLogout }: { session: Session; onLogout: () => void }) {
-  const [active, setActive] = useState<Section>("Home");
-  const [journalPage, setJournalPage] = useState<JournalPageKey>("overview");
+function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Session; onLogout: () => void; route: EdgeRoute; onNavigateRoute: (path: string) => void }) {
+  const { active, journalPage } = route;
   const [menuOpen, setMenuOpen] = useState(false);
   const [inspirationIndex, setInspirationIndex] = useState(0);
   const inspirationInitialized = useRef(false);
@@ -230,8 +264,12 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
     : session.user.email?.split("@")[0] || "Trader";
 
   function selectSection(section: Section) {
-    setActive(section);
-    if (section === "Journal") setJournalPage("overview");
+    const paths: Record<Section, string> = { Home: "/", Markets: "/markets", Plans: "/plans", Journal: "/journal", More: "/more" };
+    onNavigateRoute(paths[section]);
+  }
+
+  function selectJournalPage(page: JournalPageKey) {
+    onNavigateRoute(page === "overview" ? "/journal" : `/journal/${page}`);
   }
 
   return (
@@ -307,7 +345,7 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
                       key={item.label}
                       type="button"
                       className={active === item.label ? "edge-drawer-item active" : "edge-drawer-item"}
-                      onClick={() => { setActive(item.label); setMenuOpen(false); }}
+                      onClick={() => { selectSection(item.label); setMenuOpen(false); }}
                     >
                       <span className="edge-drawer-item-icon">{item.icon}</span>
                       <span>{item.label}</span>
@@ -319,22 +357,22 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
 
               <section className="edge-drawer-section">
                 <h2>ACCOUNT &amp; SUPPORT</h2>
-                <button className="edge-drawer-item" type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}>
+                <button className="edge-drawer-item" type="button" onClick={() => { selectSection("More"); setMenuOpen(false); }}>
                   <span className="edge-drawer-item-icon">◎</span><span>Account profile</span>
                 </button>
-                <button className="edge-drawer-item" type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}>
+                <button className="edge-drawer-item" type="button" onClick={() => { selectSection("More"); setMenuOpen(false); }}>
                   <span className="edge-drawer-item-icon">⚙</span><span>Settings</span>
                 </button>
-                <button className="edge-drawer-item" type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}>
+                <button className="edge-drawer-item" type="button" onClick={() => { selectSection("More"); setMenuOpen(false); }}>
                   <span className="edge-drawer-item-icon">♧</span><span>Notifications</span>
                 </button>
-                <button className="edge-drawer-item" type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}>
+                <button className="edge-drawer-item" type="button" onClick={() => { selectSection("More"); setMenuOpen(false); }}>
                   <span className="edge-drawer-item-icon">◇</span><span>Security &amp; privacy</span>
                 </button>
-                <button className="edge-drawer-item" type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}>
+                <button className="edge-drawer-item" type="button" onClick={() => { selectSection("More"); setMenuOpen(false); }}>
                   <span className="edge-drawer-item-icon">?</span><span>Help &amp; support</span>
                 </button>
-                <button className="edge-drawer-item" type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}>
+                <button className="edge-drawer-item" type="button" onClick={() => { selectSection("More"); setMenuOpen(false); }}>
                   <span className="edge-drawer-item-icon">✦</span><span>About YEMZY EDGE</span>
                 </button>
               </section>
@@ -348,7 +386,7 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
         )}
 
         {active === "Journal" ? (
-          <div className="dashboard-content"><JournalWorkspace page={journalPage} onNavigate={setJournalPage} onBack={() => setJournalPage("overview")} /></div>
+          <div className="dashboard-content"><JournalWorkspace page={journalPage} onNavigate={selectJournalPage} onBack={() => selectJournalPage("overview")} /></div>
         ) : active === "Home" ? (
           <div className="dashboard-content">
             <div className="home-heading">
@@ -418,7 +456,7 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
             <footer className="dashboard-footer"><span>© {new Date().getFullYear()} YEMZY TECHNOLOGY</span><span>Built for deliberate traders.</span></footer>
           </div>
         ) : (
-          <div className="dashboard-content"><ComingSoon section={active} onHome={() => setActive("Home")} /></div>
+          <div className="dashboard-content"><ComingSoon section={active} onHome={() => selectSection("Home")} /></div>
         )}
       </div>
 
@@ -444,6 +482,24 @@ export default function App() {
   const [notice, setNotice] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [currentPath, setCurrentPath] = useState(getInitialPath);
+
+  useEffect(() => {
+    const handlePopState = () => setCurrentPath(window.location.pathname);
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  function navigateToRoute(path: string) {
+    const basePath = import.meta.env.BASE_URL.endsWith("/")
+      ? import.meta.env.BASE_URL
+      : `${import.meta.env.BASE_URL}/`;
+    const targetPath = path === "/" ? basePath : `${basePath}${path.replace(/^\\/+/, "")}`;
+    if (window.location.pathname === targetPath) return;
+    window.history.pushState({}, "", targetPath);
+    setCurrentPath(targetPath);
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }
 
   useEffect(() => {
     let mounted = true;
@@ -523,7 +579,7 @@ export default function App() {
   if (authLoading) {
     return <main className="auth-loading"><EdgeBrand /><span>Preparing your secure workspace…</span></main>;
   }
-  if (session) return <Dashboard session={session} onLogout={handleLogout} />;
+  if (session) return <Dashboard session={session} onLogout={handleLogout} route={routeFromPath(currentPath)} onNavigateRoute={navigateToRoute} />;
 
   return (
     <main className="page-shell">
