@@ -48,7 +48,7 @@ const choiceSets: Record<string, string[]> = {
 
 const numeric = (value: string) => {
   if (!value.trim()) return null;
-  const cleaned = value.replace(/[₦$€£¥₹,\\s]/g, "");
+  const cleaned = value.replace(/[₦$€£¥₹,\s]/g, "");
   const parsed = Number(cleaned);
   return Number.isFinite(parsed) ? parsed : null;
 };
@@ -111,7 +111,7 @@ function AddTradeJournal({ onBack, tradeId, onSaved }: { onBack: () => void; tra
     return () => { active = false; };
   }, [tradeId]);
 
-  const set = (key: string, value: string) => setAnswers(current => ({ ...current, [key]: value }));
+  const set = (key: string, value: string) => { setSaveNotice(""); setSaveError(""); setAnswers(current => ({ ...current, [key]: value })); };
   const value = (key: string) => answers[key] || "";
   const isClosed = value("status") === "Closed";
 
@@ -231,7 +231,7 @@ function AddTradeJournal({ onBack, tradeId, onSaved }: { onBack: () => void; tra
         market: value("market"),
         instrument: value("instrument").trim().toUpperCase(),
         direction: value("direction"),
-        status: asDraft ? "Draft" : value("status"),
+        status: asDraft ? "Draft" : value("status") === "Draft" ? "Open" : value("status"),
         opened_at: dateValue(value("openedAt")),
         closed_at: isClosed ? dateValue(value("closedAt")) : null,
         analysis_timeframe: value("timeframe") || null,
@@ -288,11 +288,13 @@ function AddTradeJournal({ onBack, tradeId, onSaved }: { onBack: () => void; tra
       setRecordId(trade.id);
 
       if (updatingExisting) {
-        await Promise.all([
+        const cleanup = await Promise.all([
           supabase.from("trading_journal_entries").delete().eq("trade_id", trade.id),
           supabase.from("trading_journal_exits").delete().eq("trade_id", trade.id),
           supabase.from("trading_journal_mistakes").delete().eq("trade_id", trade.id)
         ]);
+        const cleanupError = cleanup.find(result => result.error)?.error;
+        if (cleanupError) throw cleanupError;
       }
       const entries: EntryRow[] = [];
       if (value("entryPrice") && value("positionSize")) entries.push({ price: value("entryPrice"), quantity: value("positionSize"), enteredAt: value("openedAt"), fee: "0" });
