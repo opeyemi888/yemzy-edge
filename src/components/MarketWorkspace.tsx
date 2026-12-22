@@ -265,14 +265,22 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
   }
 
   async function toggleExpanded() {
+    const orientation = window.screen.orientation as ScreenOrientation & { lock?: (value: "landscape") => Promise<void>; unlock?: () => void };
     if (expanded) {
       setExpanded(false);
+      orientation.unlock?.();
       if (document.fullscreenElement) await document.exitFullscreen().catch(() => undefined);
       return;
     }
-    setExpanded(true);
     const element = document.querySelector(".market-chart-workspace");
-    if (element && element.requestFullscreen) await element.requestFullscreen().catch(() => undefined);
+    if (!element || !element.requestFullscreen) return;
+    try {
+      await element.requestFullscreen();
+      setExpanded(true);
+      if (orientation.lock) await orientation.lock("landscape").catch(() => undefined);
+    } catch {
+      setExpanded(false);
+    }
   }
 
   const chartSymbol = page === "instrument" ? (symbol || activeInstrument) : activeInstrument;
