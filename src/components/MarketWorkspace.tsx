@@ -44,7 +44,7 @@ const instruments: Instrument[] = [
   { symbol: "XAGUSD", name: "Silver / US Dollar", category: "Commodities" },
   { symbol: "USOIL", name: "US Crude Oil", category: "Commodities" },
   { symbol: "UKOIL", name: "Brent Crude Oil", category: "Commodities" },
-  { symbol: "NATGAS", name: "Natural Gas", category: "Commodities" },,
+  { symbol: "NATGAS", name: "Natural Gas", category: "Commodities" },
   { symbol: "GBPCAD", name: "British Pound / Canadian Dollar", category: "Forex", base: "GBP", quote: "CAD" },
   { symbol: "GBPAUD", name: "British Pound / Australian Dollar", category: "Forex", base: "GBP", quote: "AUD" },
   { symbol: "GBPNZD", name: "British Pound / New Zealand Dollar", category: "Forex", base: "GBP", quote: "NZD" },
