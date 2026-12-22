@@ -209,7 +209,7 @@ Deno.serve(async (req: Request) => {
         if (!interval) return json({ code: "unsupported_interval", error: "BiQuote Forex candles support 1m, 5m, 15m, 30m, 1H, 4H and 1D. Weekly and monthly candles are not available from this provider." }, 422);
         const endpoint = new URL("https://biquote.io/api/" + rawSymbol + "/ohlc");
         endpoint.searchParams.set("interval", interval);
-        endpoint.searchParams.set("limit", "200");
+        endpoint.searchParams.set("limit", "300");
         const upstream = await fetchBiQuote(endpoint);
         const payload = await upstream.json();
         if (!upstream.ok || !Array.isArray(payload?.bars)) {
