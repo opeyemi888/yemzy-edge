@@ -406,7 +406,8 @@ function AddTradeJournal({ onBack, tradeId }: { onBack: () => void; tradeId?: st
         setSavedScreenshots(refreshed.filter((item): item is SavedScreenshot => item !== null));
       }
       setScreenshots({});
-      setBaselineSnapshot(JSON.stringify({ answers, mistakeTypes, extraEntries, partialExits, screenshotFiles: [] }));\n      setSaveNotice((asDraft ? "Draft saved successfully. You can continue editing it anytime from Trade History." : "Trade saved successfully to your Trading Journal.")
+      setBaselineSnapshot(JSON.stringify({ answers, mistakeTypes, extraEntries, partialExits, screenshotFiles: [] }));
+      setSaveNotice((asDraft ? "Draft saved successfully. You can continue editing it anytime from Trade History." : "Trade saved successfully to your Trading Journal.")
         + (uploadWarnings.length ? " Some screenshots could not be attached: " + uploadWarnings.join(", ") + "." : ""));
     } catch (error) {
       if (createdTradeId && !updatingExisting) {
