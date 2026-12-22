@@ -277,6 +277,7 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, wa
   const [dataMessage, setDataMessage] = useState("Loading verified market data…");
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [dataSource, setDataSource] = useState("Waiting for provider response");
+  const [retryKey, setRetryKey] = useState(0);
   const timeframes = instrument.category === "Forex" ? ["1m", "5m", "15m", "30m", "1H", "4H", "1D"] : ["1m", "5m", "15m", "30m", "1H", "4H", "1D", "1W", "1M"];
   const availableIndicators = ["SMA", "EMA", "Bollinger Bands"];
 
@@ -284,34 +285,109 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, wa
     let active = true;
     setBars([]);
     setDataStatus("loading");
-    setDataMessage("Loading historical candles from the selected market-data provider…");
+    setDataMessage("Loading verified candles from the selected market-data provider…");
+
+    const loadDirectBiQuoteHistory = async () => {
+      if (instrument.category !== "Forex") throw new Error("The configured provider did not return chart history.");
+      const intervalMap: Record<string, string> = {
+        "1m": "1m", "5m": "5m", "15m": "15m", "30m": "30m",
+        "1H": "1h", "4H": "4h", "1D": "1d",
+      };
+      const providerInterval = intervalMap[timeframe];
+      if (!providerInterval || !/^[A-Z]{6}$/.test(instrument.symbol)) {
+        throw new Error("This Forex symbol or timeframe is not supported by the direct history fallback.");
+      }
+      const endpoint = new URL("https://biquote.io/api/" + instrument.symbol + "/ohlc");
+      endpoint.searchParams.set("interval", providerInterval);
+      endpoint.searchParams.set("limit", "200");
+      let lastError: unknown;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          const response = await fetch(endpoint.toString(), {
+            headers: { Accept: "application/json" },
+            signal: AbortSignal.timeout(10000),
+          });
+          const payload = await response.json().catch(() => null);
+          if (!response.ok || !Array.isArray(payload?.bars)) {
+            const message = typeof payload?.message === "string" ? payload.message : "BiQuote direct history is temporarily unavailable.";
+            if ((response.status >= 500 || response.status === 429) && attempt === 0) {
+              lastError = new Error(message);
+              await new Promise((resolve) => window.setTimeout(resolve, 450));
+              continue;
+            }
+            throw new Error(message);
+          }
+          const bars = payload.bars.map((item: Record<string, unknown>) => ({
+            time: Math.floor(Date.parse(String(item.openTime)) / 1000),
+            open: Number(item.open), high: Number(item.high), low: Number(item.low), close: Number(item.close), volume: null,
+          })).filter((bar: { time: number; open: number; high: number; low: number; close: number }) =>
+            Number.isFinite(bar.time) && [bar.open, bar.high, bar.low, bar.close].every(Number.isFinite)
+          ).sort((a: { time: number }, b: { time: number }) => a.time - b.time);
+          if (!bars.length) throw new Error("BiQuote returned no usable candles for this pair and timeframe.");
+          return {
+            bars,
+            source: "BiQuote · Direct history fallback",
+            receivedAt: new Date().toISOString(),
+            note: "Indicative Forex candles retrieved directly from BiQuote after the secure backend request failed.",
+          };
+        } catch (error) {
+          lastError = error;
+          if (attempt === 0 && !(error instanceof Error && /HTTP 4\d\d/.test(error.message))) {
+            await new Promise((resolve) => window.setTimeout(resolve, 450));
+            continue;
+          }
+          break;
+        }
+      }
+      throw lastError instanceof Error ? lastError : new Error("BiQuote history could not be reached.");
+    };
+
     const loadHistory = async () => {
-      const { data, error } = await supabase.functions.invoke("market-data", {
+      const result = await supabase.functions.invoke("market-data", {
         body: { action: "time_series", symbol: instrument.symbol, interval: timeframe },
       });
-      if (!active) return;
-      if (error || !Array.isArray(data?.bars)) {
-        const response = error?.context as Response | undefined;
+      let historyData: any = !result.error && Array.isArray(result.data?.bars) ? result.data : null;
+      if (!historyData && instrument.category === "Forex") {
+        try {
+          historyData = await loadDirectBiQuoteHistory();
+        } catch (fallbackError) {
+          if (!active) return;
+          setBars([]);
+          setDataStatus("error");
+          const backendMessage = result.data?.error || result.error?.message;
+          const fallbackMessage = fallbackError instanceof Error ? fallbackError.message : "Direct provider fallback failed.";
+          setDataMessage("Secure market-data route and direct provider fallback both failed. " +
+            (backendMessage ? "Backend: " + backendMessage + " " : "") + fallbackMessage);
+          setDataSource("BiQuote · temporarily unavailable");
+          return;
+        }
+      }
+      if (!historyData) {
+        if (!active) return;
+        const response = result.error?.context as Response | undefined;
         const details = response ? await response.clone().json().catch(() => null) : null;
         setBars([]);
         setDataStatus("error");
-        setDataMessage(details?.error || data?.error || error?.message || "No verified candles are available for this instrument.");
+        setDataMessage(details?.error || result.data?.error || result.error?.message || "No verified candles are available for this instrument.");
+        setDataSource("Market-data provider unavailable");
         return;
       }
-      const nextBars = data.bars.map((bar: Record<string, unknown>) => ({
+      if (!active) return;
+      const nextBars = historyData.bars.map((bar: Record<string, unknown>) => ({
         time: Number(bar.time) as UTCTimestamp,
         open: Number(bar.open), high: Number(bar.high), low: Number(bar.low), close: Number(bar.close),
         volume: bar.volume === null ? null : Number(bar.volume),
-      })).filter((bar: MarketBar) => Number.isFinite(bar.time) && Number.isFinite(bar.open) && Number.isFinite(bar.high) && Number.isFinite(bar.low) && Number.isFinite(bar.close));
+      })).filter((bar: MarketBar) => Number.isFinite(bar.time) && Number.isFinite(bar.open) && Number.isFinite(bar.high) && Number.isFinite(bar.low) && Number.isFinite(bar.close))
+        .sort((a: MarketBar, b: MarketBar) => a.time - b.time);
       setBars(nextBars);
       setDataStatus(nextBars.length ? "connected" : "error");
-      setDataMessage(nextBars.length ? (data.note || "Verified historical candles received from " + (data.source || "the provider") + ".") : "The provider returned no usable candles for this instrument.");
-      setDataSource(data.source || "Market data provider");
-      setLastUpdated(data.receivedAt || new Date().toISOString());
+      setDataMessage(nextBars.length ? (historyData.note || "Verified historical candles received from " + (historyData.source || "the provider") + ".") : "The provider returned no usable candles for this instrument.");
+      setDataSource(historyData.source || "Market data provider");
+      setLastUpdated(historyData.receivedAt || new Date().toISOString());
     };
     void loadHistory();
     return () => { active = false; };
-  }, [instrument.symbol, timeframe]);
+  }, [instrument.category, instrument.symbol, timeframe, retryKey]);
 
   useEffect(() => {
     if (instrument.category === "Forex") return;
@@ -450,7 +526,7 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, wa
         <div className="market-chart-symbol"><InstrumentMark instrument={instrument} /><div><strong>{formatSymbol(instrument.symbol)}</strong><small>{instrument.name}</small></div>
           <button type="button" className={watched ? "market-star-button is-active" : "market-star-button"} onClick={onToggleWatch} aria-pressed={watched} aria-label={watched ? "Remove from watchlist" : "Add to watchlist"} title={watched ? "Remove from watchlist" : "Add to watchlist"}>{watched ? "★" : "☆"}</button>
         </div>
-        <div className="market-chart-toolbar-actions"><span className={"market-data-state " + (dataStatus === "connected" ? "is-connected" : dataStatus === "error" ? "is-error" : "")}><i /> {dataStatus === "connected" ? (quote?.provider === "BiQuote" ? (quote.stale ? "Stale quote" : quote.marketState === "closed" ? "Market closed" : "Indicative live") : "Provider connected") : dataStatus === "loading" ? "Loading provider data" : "Data unavailable"}</span><button type="button" className="market-chart-expand" onClick={onExpand}>{expanded ? "Exit wide chart" : "Expand chart"} <span>⛶</span></button></div>
+        <div className="market-chart-toolbar-actions"><span className={"market-data-state " + (dataStatus === "connected" ? "is-connected" : dataStatus === "error" ? "is-error" : "")}><i /> {dataStatus === "connected" ? (quote?.provider === "BiQuote" ? (quote.stale ? "Stale quote" : quote.marketState === "closed" ? "Market closed" : "Indicative live") : "Provider connected") : dataStatus === "loading" ? "Loading provider data" : "Data unavailable"}</span><button type="button" className="market-chart-expand" onClick={onExpand}>{expanded ? "Exit fullscreen" : "Fullscreen"} <span>⛶</span></button></div>
       </div>
       <div className="market-chart-quote-strip">
         <div><small>LAST PRICE</small><strong>{quote?.close === null || quote?.close === undefined ? "—" : quote.close.toLocaleString(undefined, { maximumFractionDigits: 8 })}</strong></div>
@@ -464,7 +540,7 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, wa
         <div className="market-chart-types">{["Candles", "Line", "Area"].map((item) => <button key={item} type="button" className={chartType === item ? "active" : ""} aria-pressed={chartType===item} onClick={() => setChartType(item)}>{item}</button>)}</div>
       </div>
       <div className="market-chart-canvas">
-        {bars.length ? <ChartCanvas bars={bars} chartType={chartType} indicators={indicators} /> : <div className="market-chart-data-empty"><strong>{dataStatus === "loading" ? "Connecting to market data…" : "No verified chart data available"}</strong><p>{dataMessage}</p><small>Chart candles are never generated or substituted with sample values.</small></div>}
+        {bars.length ? <ChartCanvas bars={bars} chartType={chartType} indicators={indicators} /> : <div className="market-chart-data-empty"><strong>{dataStatus === "loading" ? "Connecting to market data…" : "No verified chart data available"}</strong><p>{dataMessage}</p><small>Chart candles are never generated or substituted with sample values.</small>{dataStatus === "error" && <button type="button" onClick={() => { setDataStatus("loading"); setDataMessage("Retrying the market-data connection…"); setRetryKey((value) => value + 1); }}>Retry chart data</button>}</div>}
       </div>
       <div className="market-indicator-row"><span>Overlays</span>{availableIndicators.map((item) => <button type="button" key={item} className={indicators.includes(item) ? "active" : ""} aria-pressed={indicators.includes(item)} onClick={() => setIndicators((current) => current.includes(item) ? current.filter((value) => value !== item) : [...current, item])}>{item}</button>)}</div>
       <div className="market-chart-footer-note"><span>Source: {dataSource}{quote?.provider === "BiQuote" ? " · Indicative prices" : ""}</span><span>{quote?.provider === "BiQuote" && quote.datetime ? "Provider time: " + new Date(quote.datetime).toLocaleTimeString() + (quote.quoteAgeSeconds == null ? "" : " · " + quote.quoteAgeSeconds + "s age") : lastUpdated ? "Last update: " + new Date(lastUpdated).toLocaleString() : "Waiting for provider response"}</span></div>
@@ -623,7 +699,7 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
         <form className="market-global-search" onSubmit={(event) => { event.preventDefault(); const term = query.trim().toLowerCase(); if (!term) return; const match = instruments.find((item) => item.symbol.toLowerCase() === term || formatSymbol(item.symbol).toLowerCase() === term || item.name.toLowerCase().includes(term)); if (match) openInstrument(match.symbol); else { setCategory("All"); goTo("instruments"); } }}>
           <span aria-hidden="true">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search all markets" placeholder="Search any market or symbol…" /><button type="submit">Search</button>
         </form>
-        <div className="market-connection-pill"><i /> Twelve Data integration</div>
+        <div className="market-connection-pill"><i /> Forex: BiQuote · Other markets: setup pending</div>
       </div>
       <div className="market-layout">
         <nav className="market-section-nav" aria-label="Market navigation">
@@ -631,7 +707,7 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
           {sections.map((item) => <button key={item.key} type="button" className={activePage === item.key ? "active" : ""} onClick={() => goTo(item.key)}>
             <span className="market-nav-icon" aria-hidden="true">{({overview:"⌂",watchlist:"☆",instruments:"▦",charts:"⌁",analysis:"⌖",events:"◷"} as Record<MarketPage, string>)[item.key]}</span>{item.label}
           </button>)}
-          <div className="market-nav-note"><strong>Market data</strong><span>API key setup pending</span><small>Market quotes and candles are requested securely through the EDGE backend.</small></div>
+          <div className="market-nav-note"><strong>Market data</strong><span>Forex · BiQuote indicative</span><small>Other asset classes require a configured Twelve Data key. Provider availability is shown per instrument.</small></div>
         </nav>
         <div className="market-content">
 
