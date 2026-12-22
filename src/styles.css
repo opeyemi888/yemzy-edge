@@ -758,3 +758,46 @@ button { cursor: pointer; }
 .trade-advanced-details summary { cursor: pointer; color: #25205b; font-weight: 700; padding: 4px 0; }
 .trade-advanced-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
 @media (max-width: 640px) { .trade-advanced-grid { grid-template-columns: 1fr; } }
+
+
+/* Compact, searchable, paginated trade history — chat-list density */
+.trade-history-preview { max-width: 920px; }
+.trade-history-tools { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:18px 0 10px; }
+.trade-history-search { min-width:0; width:min(100%,390px); height:40px; display:flex; align-items:center; gap:9px; padding:0 11px; border:1px solid #e6e7f0; border-radius:9px; background:#fff; color:#9697a8; }
+.trade-history-search > span { font-size:19px; line-height:1; }
+.trade-history-search input { min-width:0; width:100%; border:0; outline:0; color:#303149; background:transparent; font:500 10px "DM Sans",sans-serif; }
+.trade-history-search input::placeholder { color:#a0a1b0; }
+.trade-history-search button { border:0; color:#9293a5; background:transparent; font-size:17px; }
+.trade-history-filters { display:flex; align-items:center; gap:4px; overflow-x:auto; }
+.trade-history-filters button { flex:0 0 auto; padding:8px 11px; border:0; border-radius:7px; color:#85869a; background:transparent; font-size:9px; font-weight:700; }
+.trade-history-filters button.active { color:#514bb2; background:#efeeff; }
+.trade-history-list { display:flex; flex-direction:column; gap:0; overflow:hidden; border-top:1px solid #ececf3; }
+.trade-history-row { width:100%; min-height:62px; display:grid; grid-template-columns:minmax(0,1.6fr) minmax(75px,.65fr) 66px minmax(105px,.8fr) 12px; align-items:center; gap:12px; padding:9px 10px; border:0; border-bottom:1px solid #ececf3; border-radius:0; color:inherit; background:#fff; text-align:left; cursor:pointer; transition:background .15s; }
+.trade-history-row:hover { background:#fafaff; }
+.trade-history-row:focus-visible { outline:2px solid #8179e8; outline-offset:-2px; }
+.trade-history-main { min-width:0; display:flex; flex-direction:column; gap:4px; }
+.trade-history-main strong { overflow:hidden; color:#292944; font:700 11px Manrope,sans-serif; text-overflow:ellipsis; white-space:nowrap; }
+.trade-history-main small { overflow:hidden; color:#8b8c9e; font-size:8px; text-overflow:ellipsis; white-space:nowrap; }
+.trade-history-date { color:#85869a; font-size:9px; white-space:nowrap; }
+.trade-history-status { padding:4px 7px; border-radius:5px; font-size:8px; text-align:center; }
+.trade-history-status.is-open { color:#8a5a00; background:#fff4d8; }
+.trade-history-status.is-closed { color:#14724f; background:#e9f7f1; }
+.trade-history-status.is-draft { color:#946200; background:#fff4d6; }
+.trade-history-result { overflow:hidden; color:#77798d; font-size:9px; font-weight:700; text-align:right; text-overflow:ellipsis; white-space:nowrap; }
+.trade-history-result.is-profit { color:#16845d; }
+.trade-history-result.is-loss { color:#c23c4a; }
+.trade-history-chevron { color:#a7a8b6; font-size:20px; text-align:right; }
+.trade-history-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 4px; color:#9293a5; font-size:9px; }
+.trade-history-load-more { padding:8px 12px; border:1px solid #e4e2f6; border-radius:7px; color:#514bb2; background:#fff; font-size:9px; font-weight:700; }
+.trade-history-load-more:disabled { opacity:.6; cursor:wait; }
+@media (max-width:680px) {
+  .trade-history-tools { align-items:stretch; flex-direction:column; gap:8px; }
+  .trade-history-search { width:100%; }
+  .trade-history-filters { padding-bottom:2px; }
+  .trade-history-row { grid-template-columns:minmax(0,1fr) auto auto; gap:5px 9px; min-height:58px; padding:9px 7px; }
+  .trade-history-main { grid-column:1; grid-row:1 / span 2; }
+  .trade-history-date { grid-column:2; grid-row:1; justify-self:end; }
+  .trade-history-status { grid-column:2; grid-row:2; justify-self:end; }
+  .trade-history-result { grid-column:3; grid-row:1 / span 2; max-width:105px; }
+  .trade-history-chevron { display:none; }
+}
