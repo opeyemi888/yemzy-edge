@@ -44,7 +44,7 @@ function AddTradeJournal({ onBack }: { onBack: () => void }) {
   const [showPreview, setShowPreview] = useState(false);
   const [activeSection, setActiveSection] = useState("basics");
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
-  const [screenshots, setScreenshots] = useState<Record<string, string>>({});
+  const [screenshots, setScreenshots] = useState<Record<string, { name: string; preview: string }>>({});
 
   const set = (key: string, value: string) => {
     setAnswers((current) => ({ ...current, [key]: value }));
@@ -81,8 +81,35 @@ function AddTradeJournal({ onBack }: { onBack: () => void }) {
     <label className="trade-field trade-field-wide trade-upload-field" key={key}>
       <span>{label} <em>Optional</em></span>
       <small>{explanation}</small>
-      <input type="file" accept="image/*" onChange={(event) => setScreenshots((current) => ({ ...current, [key]: event.target.files?.[0]?.name || "" }))} />
-      {screenshots[key] && <small className="trade-upload-selected">Selected: {screenshots[key]}</small>}
+      <input type="file" accept="image/*" onChange={(event) => {
+        const file = event.target.files?.[0];
+        if (!file) {
+          setScreenshots((current) => {
+            const next = { ...current };
+            delete next[key];
+            return next;
+          });
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === "string") {
+            setScreenshots((current) => ({ ...current, [key]: { name: file.name, preview: reader.result as string } }));
+          }
+        };
+        reader.readAsDataURL(file);
+      }} />
+      {screenshots[key] && (
+        <div className="trade-screenshot-preview">
+          <img src={screenshots[key].preview} alt={`${label} preview`} />
+          <div><strong>Screenshot selected</strong><small>{screenshots[key].name}</small></div>
+          <button type="button" onClick={() => setScreenshots((current) => {
+            const next = { ...current };
+            delete next[key];
+            return next;
+          })}>Remove</button>
+        </div>
+      )}
     </label>
   );
   const section = (id: string, number: string, title: string, description: string, children: ReactNode) => (
@@ -133,7 +160,7 @@ function AddTradeJournal({ onBack }: { onBack: () => void }) {
         )}
         <div className="trade-form-actions"><button type="button" className="trade-secondary-button" onClick={onBack}>Exit form</button><button type="submit" className="journal-primary-button">Review my answers</button></div>
       </form>
-      {showPreview && <div className="trade-preview-panel" role="status"><strong>Answer review ready — nothing has been saved.</strong><p>{Object.values(answers).filter((item) => item.trim()).length} text or selection answers entered and {Object.values(screenshots).filter(Boolean).length} screenshot(s) selected. {isClosed ? "This is marked as a closed trade; verify the net realised result and currency before backend integration." : "This trade is still open; its final win/loss outcome will be determined after it is closed and the realised result is recorded."}</p><button type="button" className="trade-secondary-button" onClick={() => setShowPreview(false)}>Continue editing</button></div>}
+      {showPreview && <div className="trade-preview-panel" role="status"><strong>Answer review ready — nothing has been saved.</strong><p>{Object.values(answers).filter((item) => item.trim()).length} text or selection answers entered and {Object.keys(screenshots).length} screenshot(s) selected. {isClosed ? "This is marked as a closed trade; verify the net realised result and currency before backend integration." : "This trade is still open; its final win/loss outcome will be determined after it is closed and the realised result is recorded."}</p><button type="button" className="trade-secondary-button" onClick={() => setShowPreview(false)}>Continue editing</button></div>}
     </section>
   );
 }
