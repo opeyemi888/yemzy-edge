@@ -155,6 +155,14 @@ function AddTradeJournal({ onBack, tradeId }: { onBack: () => void; tradeId?: st
   const set = (key: string, value: string) => { setSaveNotice(""); setSaveError(""); setAnswers(current => ({ ...current, [key]: value })); };
   const value = (key: string) => answers[key] || "";
   const isClosed = value("status") === "Closed";
+  const currentSnapshot = useMemo(() => JSON.stringify({
+    answers,
+    mistakeTypes,
+    extraEntries,
+    partialExits,
+    screenshotFiles: Object.entries(screenshots).map(([key, item]) => [key, item.file.name, item.file.size, item.file.lastModified])
+  }), [answers, mistakeTypes, extraEntries, partialExits, screenshots]);
+  const hasUnsavedChanges = !recordId || (baselineSnapshot !== null && currentSnapshot !== baselineSnapshot);
 
   const calculations = useMemo(() => {
     const balance = numeric(value("accountBalance"));
