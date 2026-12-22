@@ -231,14 +231,14 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
             <section className="dashboard-stats" aria-label="Trading summary">
               <article className="dashboard-stat"><span>NET PROFIT / LOSS</span><strong>—</strong><small>Awaiting recorded trades</small></article>
               <article className="dashboard-stat"><span>WIN RATE</span><strong>—</strong><small>Available after closed trades</small></article>
-              <article className="dashboard-stat"><span>RECORDED TRADES</span><strong>0</strong><small>No trades recorded yet</small></article>
+              <article className="dashboard-stat"><span>RECORDED TRADES</span><strong>—</strong><small>Connect your journal to populate</small></article>
             </section>
 
             <PerformanceChart />
 
             <section className="market-overview-panel">
-              <div className="activity-heading"><div><span className="section-kicker">MARKET OVERVIEW</span><h2>Your watchlist</h2></div><span className="quiet-pill">No markets added</span></div>
-              <div className="market-empty"><span className="market-empty-icon">⌁</span><div><strong>Your selected markets will appear here.</strong><p>Add instruments to build a focused watchlist. Live prices will only appear when a real market-data connection is available.</p></div></div>
+              <div className="activity-heading"><div><span className="section-kicker">MARKET OVERVIEW</span><h2>Your watchlist</h2></div><span className="quiet-pill">Awaiting market data</span></div>
+              <div className="market-empty"><span className="market-empty-icon">⌁</span><div><strong>Your selected markets will appear here.</strong><p>Connect a watchlist to add instruments and build a focused market view. Live prices will only appear when a real market-data connection is available.</p></div></div>
             </section>
 
             <div className="home-section-title">
