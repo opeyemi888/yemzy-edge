@@ -480,7 +480,7 @@ function AddTradeJournal({ onBack, tradeId }: { onBack: () => void; tradeId?: st
         {saveNotice && <div className="trade-preview-panel" role="status"><strong>{saveNotice}</strong><p>Your record is now stored in your private journal.</p><button type="button" className="trade-secondary-button" onClick={onBack}>Return to Trading Journal</button></div>}
         <div className="trade-form-actions">
           <button type="button" className="trade-secondary-button" onClick={onBack}>Exit form</button>
-          {hasUnsavedChanges && <button type="button" className="journal-primary-button" disabled={saving || Boolean(saveNotice)} onClick={() => { setSaveError(""); setSaveNotice(""); setShowSaveChoice(true); }}>{saving ? "Saving securely…" : tradeId ? "Save Changes" : "Save Trade"}</button>}
+          {hasUnsavedChanges && <button type="button" className="journal-primary-button" disabled={saving || Boolean(saveNotice)} onClick={() => { setSaveError(""); setSaveNotice(""); setShowSaveChoice(true); }}>{saving ? "Saving securely…" : recordId ? "Save Changes" : "Save Trade"}</button>}
         </div>
         {showSaveChoice && <div className="trade-save-choice-backdrop">
           <section className="trade-save-choice" role="dialog" aria-modal="true" aria-labelledby="trade-save-choice-title">
