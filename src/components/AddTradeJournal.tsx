@@ -119,18 +119,21 @@ function AddTradeJournal({ onBack, tradeId }: { onBack: () => void; tradeId?: st
       if (loadError) { setSaveError("Some saved trade details could not be loaded. Please try again before editing."); setEditingLoaded(true); return; }
       const savedEntries = entryResult.data || [];
       const savedExits = exitResult.data || [];
-      setExtraEntries(savedEntries.slice(1).map(row => ({
+      const loadedExtraEntries = savedEntries.slice(1).map(row => ({
         price: String(row.price), quantity: String(row.quantity),
         enteredAt: row.entered_at ? new Date(row.entered_at).toISOString().slice(0, 16) : "",
         fee: String(row.entry_fee ?? 0)
-      })));
-      setPartialExits(savedExits.map(row => ({
+      }));
+      const loadedPartialExits = savedExits.map(row => ({
         price: String(row.price), quantity: String(row.quantity),
         exitedAt: row.exited_at ? new Date(row.exited_at).toISOString().slice(0, 16) : "",
         gross: row.gross_result == null ? "" : String(row.gross_result),
         fees: String(row.fees ?? 0), net: row.net_result == null ? "" : String(row.net_result)
-      })));
-      setMistakeTypes((mistakeResult.data || []).map(row => row.mistake_type));
+      }));
+      const loadedMistakes = (mistakeResult.data || []).map(row => row.mistake_type);
+      setExtraEntries(loadedExtraEntries);
+      setPartialExits(loadedPartialExits);
+      setMistakeTypes(loadedMistakes);
       setAnswers(current => ({ ...current, ...restored }));
       setRecordId(tradeId);
       setEditingLoaded(true);
@@ -387,7 +390,7 @@ function AddTradeJournal({ onBack, tradeId }: { onBack: () => void; tradeId?: st
       <button className="journal-back-link" type="button" onClick={onBack}>← Back to Trading Journal</button>
       <div className="add-trade-heading">
         <span className="section-kicker">YEMZY EDGE / TRADING JOURNAL / NEW ENTRY</span>
-        <h1>{tradeId ? "Review your saved trade." : "Record your trade."}</h1>
+        <h1>{recordId ? "Review your saved trade." : "Record your trade."}</h1>
         <p>Capture what you knew, why you acted, how you managed the trade and what you learned.</p>
         <div className="add-trade-honesty"><strong>Save your progress whenever you need.</strong><span>Written notes and screenshots are optional. Calculations are automatic where the available information supports them; you can override the risk percentage and risk-to-reward figures.</span></div>
       </div>
