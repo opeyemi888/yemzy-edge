@@ -213,9 +213,9 @@ function AddTradeJournal({ onBack, tradeId }: { onBack: () => void; tradeId?: st
   );
 
   const screenshot = (key: string, label: string, explanation: string): ReactNode => (
-    <label className="trade-field trade-field-wide trade-upload-field" key={key}>
-      <span>{label} <em>Optional</em></span><small>{explanation} Maximum file size: 10 MB.</small>
-      <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event => {
+    <div className="trade-field trade-field-wide trade-upload-field" key={key}>
+      <label htmlFor={"trade-screenshot-" + key}>{label} <em>Optional</em></label><small>{explanation} Maximum file size: 10 MB.</small>
+      <input id={"trade-screenshot-" + key} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event => {
         const file = event.target.files?.[0];
         if (!file) return;
         if (file.size > 10 * 1024 * 1024) { setSaveError("Each screenshot must be 10 MB or smaller."); event.target.value = ""; return; }
@@ -234,7 +234,7 @@ function AddTradeJournal({ onBack, tradeId }: { onBack: () => void; tradeId?: st
         <div><strong>Screenshot selected</strong><small>{screenshots[key].file.name}</small></div>
         <button type="button" onClick={() => setScreenshots(current => { const next = { ...current }; delete next[key]; return next; })}>Remove</button>
       </div>}
-    </label>
+    </div>
   );
 
   const section = (id: string, number: string, title: string, description: string, children: ReactNode) => (
