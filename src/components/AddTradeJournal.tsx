@@ -3,6 +3,7 @@ import { supabase } from "../lib/supabase";
 
 type Answers = Record<string, string>;
 type Screenshot = { file: File; preview: string };
+type SavedScreenshot = { id: string; role: string; filename: string; url: string };
 type EntryRow = { price: string; quantity: string; enteredAt: string; fee: string };
 type ExitRow = { price: string; quantity: string; exitedAt: string; gross: string; fees: string; net: string };
 
@@ -60,6 +61,8 @@ function AddTradeJournal({ onBack, tradeId }: { onBack: () => void; tradeId?: st
   const [activeSection, setActiveSection] = useState("basics");
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [screenshots, setScreenshots] = useState<Record<string, Screenshot>>({});
+  const [savedScreenshots, setSavedScreenshots] = useState<SavedScreenshot[]>([]);
+  const [baselineSnapshot, setBaselineSnapshot] = useState<string | null>(null);
   const [mistakeTypes, setMistakeTypes] = useState<string[]>([]);
   const [extraEntries, setExtraEntries] = useState<EntryRow[]>([]);
   const [partialExits, setPartialExits] = useState<ExitRow[]>([]);
@@ -106,13 +109,13 @@ function AddTradeJournal({ onBack, tradeId }: { onBack: () => void; tradeId?: st
       restored.disciplineNotes = String(data.discipline_notes || "");
       restored.mistakeDetails = "";
       restored.madeMistake = data.made_mistake === true ? "Yes" : data.made_mistake === false ? "No" : "";
-      const [entryResult, exitResult, mistakeResult] = await Promise.all([
+      const [entryResult, exitResult, mistakeResult, screenshotResult] = await Promise.all([
         supabase.from("trading_journal_entries").select("price,quantity,entered_at,entry_fee").eq("trade_id", tradeId).order("entered_at", { ascending: true }),
         supabase.from("trading_journal_exits").select("price,quantity,exited_at,gross_result,fees,net_result").eq("trade_id", tradeId).order("exited_at", { ascending: true }),
         supabase.from("trading_journal_mistakes").select("mistake_type").eq("trade_id", tradeId)
       ]);
       if (!active) return;
-      const loadError = entryResult.error || exitResult.error || mistakeResult.error;
+      const loadError = entryResult.error || exitResult.error || mistakeResult.error || screenshotResult.error;
       if (loadError) { setSaveError("Some saved trade details could not be loaded. Please try again before editing."); setEditingLoaded(true); return; }
       const savedEntries = entryResult.data || [];
       const savedExits = exitResult.data || [];
@@ -197,7 +200,7 @@ function AddTradeJournal({ onBack, tradeId }: { onBack: () => void; tradeId?: st
         reader.onload = () => { if (typeof reader.result === "string") setScreenshots(current => ({ ...current, [key]: { file, preview: reader.result as string } })); };
         reader.readAsDataURL(file);
       }} />
-      {screenshots[key] && <div className="trade-screenshot-preview">
+      {savedScreenshots.filter(item => item.role === key).map(item => <div className="trade-screenshot-preview is-saved" key={item.id}>\n        <a className="trade-screenshot-image-link" href={item.url} target="_blank" rel="noopener noreferrer" aria-label={"Open saved " + label}>\n          <img src={item.url} alt={label + " saved screenshot"} />\n        </a>\n        <div><strong>Saved screenshot</strong><small>{item.filename}</small><small>Tap the image to view full size.</small></div>\n      </div>)}\n      {screenshots[key] && <div className="trade-screenshot-preview">
         <img src={screenshots[key].preview} alt={label + " preview"} />
         <div><strong>Screenshot selected</strong><small>{screenshots[key].file.name}</small></div>
         <button type="button" onClick={() => setScreenshots(current => { const next = { ...current }; delete next[key]; return next; })}>Remove</button>
@@ -365,7 +368,7 @@ function AddTradeJournal({ onBack, tradeId }: { onBack: () => void; tradeId?: st
         }
       }
 
-      setSaveNotice((asDraft ? "Draft saved successfully. You can continue editing it anytime from Trade History." : "Trade saved successfully to your Trading Journal.")
+      const refreshedScreenshotResult = await supabase.from("trading_journal_screenshots").select("id,timeframe_role,storage_path,original_filename").eq("trade_id", trade.id).order("created_at", { ascending: true });\n      if (!refreshedScreenshotResult.error) {\n        const refreshed = await Promise.all((refreshedScreenshotResult.data || []).map(async row => {\n          const { data: signed } = await supabase.storage.from("edge-trade-journal").createSignedUrl(row.storage_path, 60 * 60);\n          return signed?.signedUrl ? { id: row.id, role: row.timeframe_role, filename: row.original_filename, url: signed.signedUrl } : null;\n        }));\n        setSavedScreenshots(refreshed.filter((item): item is SavedScreenshot => item !== null));\n      }\n      setScreenshots({});\n      setBaselineSnapshot(JSON.stringify({ answers, mistakeTypes, extraEntries, partialExits, screenshotFiles: [] }));\n      setSaveNotice((asDraft ? "Draft saved successfully. You can continue editing it anytime from Trade History." : "Trade saved successfully to your Trading Journal.")
         + (uploadWarnings.length ? " Some screenshots could not be attached: " + uploadWarnings.join(", ") + "." : ""));
     } catch (error) {
       if (createdTradeId && !updatingExisting) {
@@ -384,7 +387,7 @@ function AddTradeJournal({ onBack, tradeId }: { onBack: () => void; tradeId?: st
       <button className="journal-back-link" type="button" onClick={onBack}>← Back to Trading Journal</button>
       <div className="add-trade-heading">
         <span className="section-kicker">YEMZY EDGE / TRADING JOURNAL / NEW ENTRY</span>
-        <h1>{tradeId ? "Continue your trade journal." : "Record your trade."}</h1>
+        <h1>{tradeId ? "Review your saved trade." : "Record your trade."}</h1>
         <p>Capture what you knew, why you acted, how you managed the trade and what you learned.</p>
         <div className="add-trade-honesty"><strong>Save your progress whenever you need.</strong><span>Written notes and screenshots are optional. Calculations are automatic where the available information supports them; you can override the risk percentage and risk-to-reward figures.</span></div>
       </div>
@@ -448,7 +451,7 @@ function AddTradeJournal({ onBack, tradeId }: { onBack: () => void; tradeId?: st
         {saveNotice && <div className="trade-preview-panel" role="status"><strong>{saveNotice}</strong><p>Your record is now stored in your private journal.</p><button type="button" className="trade-secondary-button" onClick={onBack}>Return to Trading Journal</button></div>}
         <div className="trade-form-actions">
           <button type="button" className="trade-secondary-button" onClick={onBack}>Exit form</button>
-          <button type="button" className="journal-primary-button" disabled={saving || Boolean(saveNotice)} onClick={() => { setSaveError(""); setSaveNotice(""); setShowSaveChoice(true); }}>{saving ? "Saving securely…" : "Save Trade"}</button>
+          {hasUnsavedChanges && <button type="button" className="journal-primary-button" disabled={saving || Boolean(saveNotice)} onClick={() => { setSaveError(""); setSaveNotice(""); setShowSaveChoice(true); }}>{saving ? "Saving securely…" : tradeId ? "Save Changes" : "Save Trade"}</button>}
         </div>
         {showSaveChoice && <div className="trade-save-choice-backdrop">
           <section className="trade-save-choice" role="dialog" aria-modal="true" aria-labelledby="trade-save-choice-title">
