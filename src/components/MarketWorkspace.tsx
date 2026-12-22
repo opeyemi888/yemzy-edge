@@ -135,8 +135,8 @@ function formatSymbol(symbol: string) {
   return item?.category === "Forex" ? (item.base + "/" + item.quote) : symbol;
 }
 
-function InstrumentRow({ instrument, watched, onToggle, onOpen }: {
-  instrument: Instrument; watched: boolean; onToggle: () => void; onOpen: () => void;
+function InstrumentRow({ instrument, watched, quote, onToggle, onOpen }: {
+  instrument: Instrument; watched: boolean; quote?: MarketQuote; onToggle: () => void; onOpen: () => void;
 }) {
   return (
     <div className="market-instrument-row">
@@ -148,8 +148,8 @@ function InstrumentRow({ instrument, watched, onToggle, onOpen }: {
         </span>
       </button>
       <span className="market-instrument-category">{instrument.category}</span>
-      <span className="market-quote-placeholder"><strong>—</strong><small>Price unavailable</small></span>
-      <span className="market-change-placeholder">—</span>
+      <span className="market-quote-placeholder"><strong>{quote?.close === null || quote?.close === undefined ? "—" : quote.close.toLocaleString(undefined, { maximumFractionDigits: 8 })}</strong><small>{quote ? quote.currency || "Provider quote" : "Awaiting provider"}</small></span>
+      <span className={"market-change-placeholder " + (quote?.percentChange === null || quote?.percentChange === undefined ? "" : quote.percentChange >= 0 ? "market-positive" : "market-negative")}>{quote?.percentChange === null || quote?.percentChange === undefined ? "—" : (quote.percentChange > 0 ? "+" : "") + quote.percentChange.toFixed(2) + "%"}</span>
       <button type="button" className={watched ? "market-star-button is-active" : "market-star-button"}
         aria-label={watched ? "Remove from watchlist" : "Add to watchlist"} aria-pressed={watched} onClick={onToggle}>
         {watched ? "★" : "☆"}
@@ -325,6 +325,7 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
   const [expanded, setExpanded] = useState(false);
   const [activeInstrument, setActiveInstrument] = useState(symbol || "GBPUSD");
   const [analysisTab, setAnalysisTab] = useState("Technical");
+  const [quotes, setQuotes] = useState<Record<string, MarketQuote>>({});
   const activePage = page === "instrument" ? "charts" : page;
   const activeList = watchlists.lists[watchlists.active] || [];
   const selectedInstrument = instruments.find((item) => item.symbol === (symbol || activeInstrument)) || instruments[1];
@@ -333,6 +334,25 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
     try { window.localStorage.setItem("yemzy-edge-watchlists:" + userId, JSON.stringify(watchlists)); }
     catch { /* Keep the current session usable when browser storage is unavailable. */ }
   }, [watchlists, userId]);
+
+  useEffect(() => {
+    if (!quoteSymbolsKey) return;
+    let active = true;
+    const refreshQuotes = async () => {
+      const { data, error } = await supabase.functions.invoke("market-data", {
+        body: { action: "quotes", symbols: quoteSymbolsKey.split(",") },
+      });
+      if (!active || error || !Array.isArray(data?.quotes)) return;
+      const next: Record<string, MarketQuote> = {};
+      data.quotes.forEach((item: { requestedSymbol: string; quote: MarketQuote }) => {
+        next[item.requestedSymbol] = item.quote;
+      });
+      setQuotes((current) => ({ ...current, ...next }));
+    };
+    void refreshQuotes();
+    const timer = window.setInterval(() => { void refreshQuotes(); }, 60000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [quoteSymbolsKey]);
 
   useEffect(() => {
     if (symbol) setActiveInstrument(symbol);
@@ -360,6 +380,18 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
       (!term || item.symbol.toLowerCase().includes(term) || item.name.toLowerCase().includes(term) || item.category.toLowerCase().includes(term)))
       .sort((a, b) => sort === "symbol" ? a.symbol.localeCompare(b.symbol) : sort === "category" ? a.category.localeCompare(b.category) || a.name.localeCompare(b.name) : a.name.localeCompare(b.name));
   }, [category, query, sort, page, activeList]);
+
+  const quoteSymbols = useMemo(() => {
+    const featured = ["EURUSD", "GBPUSD", "BTCUSD", "ETHUSD", "XAUUSD"];
+    const requested = page === "overview"
+      ? [...activeList.slice(0, 5), ...featured]
+      : page === "watchlist" || page === "instruments"
+        ? filtered.slice(0, 10).map((item) => item.symbol)
+        : [];
+    return [...new Set(requested)].slice(0, 10);
+  }, [page, activeList, filtered]);
+  const quoteSymbolsKey = quoteSymbols.join(",");
+
 
   function toggleWatch(symbolToToggle: string) {
     setWatchlists((current) => {
@@ -464,7 +496,7 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
                   <div className="market-panel-heading"><div><span className="section-kicker">YOUR SELECTED INSTRUMENTS</span><h2>Watchlist preview</h2></div><button type="button" onClick={() => goTo("watchlist")}>View watchlist →</button></div>
                   {activeList.length ? activeList.slice(0, 5).map((symbolValue) => {
                     const item = instruments.find((instrument) => instrument.symbol === symbolValue);
-                    return item ? <InstrumentRow key={item.symbol} instrument={item} watched onToggle={() => toggleWatch(item.symbol)} onOpen={() => openInstrument(item.symbol)} /> : null;
+                    return item ? <InstrumentRow key={item.symbol} instrument={item} watched quote={quotes[item.symbol]} onToggle={() => toggleWatch(item.symbol)} onOpen={() => openInstrument(item.symbol)} /> : null;
                   }) : <div className="market-empty-state"><strong>Your watchlist is ready.</strong><p>Add instruments from All Markets to follow them here.</p><button type="button" onClick={() => goTo("instruments")}>Browse instruments</button></div>}
                 </section>
                 <section className="market-panel market-movers-panel">
@@ -477,7 +509,7 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
                 <div className="market-panel-heading"><div><span className="section-kicker">DISCOVER</span><h2>Popular instruments</h2></div><button type="button" onClick={() => goTo("instruments")}>Browse all markets →</button></div>
                 <div className="market-instrument-list">{["EURUSD", "GBPUSD", "BTCUSD", "ETHUSD", "XAUUSD"].map((symbolValue) => {
                   const item = instruments.find((instrument) => instrument.symbol === symbolValue)!;
-                  return <InstrumentRow key={item.symbol} instrument={item} watched={activeList.includes(item.symbol)} onToggle={() => toggleWatch(item.symbol)} onOpen={() => openInstrument(item.symbol)} />;
+                  return <InstrumentRow key={item.symbol} instrument={item} watched={activeList.includes(item.symbol)} quote={quotes[item.symbol]} onToggle={() => toggleWatch(item.symbol)} onOpen={() => openInstrument(item.symbol)} />;
                 })}</div>
               </section>
             </>
@@ -506,7 +538,7 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
               <div className="market-category-pills">{categories.map((item) => <button type="button" key={item} className={category === item ? "active" : ""} onClick={() => setCategory(item)}>{item}</button>)}</div>
               <div className="market-table-head"><span>Instrument</span><span>Asset class</span><span>Last price</span><span>24h change</span><span aria-label="Watchlist action">★</span></div>
               <div className="market-instrument-list">
-                {filtered.map((item) => <InstrumentRow key={item.symbol} instrument={item} watched={activeList.includes(item.symbol)} onToggle={() => toggleWatch(item.symbol)} onOpen={() => openInstrument(item.symbol)} />)}
+                {filtered.map((item) => <InstrumentRow key={item.symbol} instrument={item} watched={activeList.includes(item.symbol)} quote={quotes[item.symbol]} onToggle={() => toggleWatch(item.symbol)} onOpen={() => openInstrument(item.symbol)} />)}
                 {!filtered.length && <div className="market-empty-state"><strong>{page === "watchlist" ? "No instruments in this list yet." : "No matching instruments."}</strong><p>{page === "watchlist" ? "Browse All Markets and tap the star to add instruments." : "Try another symbol or category."}</p></div>}
               </div>
               <p className="market-directory-footnote">This is the initial instrument directory, not a promise of live provider coverage. Available symbols will be confirmed when the data provider is selected.</p>
