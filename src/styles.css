@@ -644,3 +644,13 @@ button { cursor: pointer; }
 .trade-history-row-result { color:#8a8b9a; font-size:9px; font-weight:700; }
 .trade-history-row-chevron { color:#aaaabd; font-size:20px; }
 .trade-history-guide-note { display:block; margin:7px 2px; color:#a0a1af; font-size:8px; text-align:right; }
+
+
+/* Actual selected chart screenshot previews in the journal form */
+.trade-screenshot-preview { display:flex; align-items:center; gap:12px; margin-top:10px; padding:10px; border:1px solid #e5e4f3; border-radius:12px; background:#fff; }
+.trade-screenshot-preview img { display:block; width:112px; height:76px; flex:0 0 112px; object-fit:cover; border-radius:8px; background:#f2f2f8; }
+.trade-screenshot-preview div { display:flex; min-width:0; flex:1; flex-direction:column; gap:4px; }
+.trade-screenshot-preview strong { color:#35316e; font-size:11px; }
+.trade-screenshot-preview small { overflow-wrap:anywhere; color:#85859a; font-size:9px; }
+.trade-screenshot-preview button { border:0; padding:7px 9px; border-radius:7px; color:#a33b4b; background:#fff0f1; font:700 10px "DM Sans",sans-serif; cursor:pointer; }
+@media (max-width:480px) { .trade-screenshot-preview img { width:88px; height:64px; flex-basis:88px; } }
