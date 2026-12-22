@@ -79,12 +79,12 @@ function routeFromPath(pathname: string): EdgeRoute {
   if (section === "journal") {
     const requestedPage = segments[1] as JournalPageKey | undefined;
     const pages: JournalPageKey[] = ["add", "calendar", "history", "reviews", "integrations"];
-    return { section: "Journal", journalPage: requestedPage && pages.includes(requestedPage) ? requestedPage : "overview" };
+    return { active: "Journal", journalPage: requestedPage && pages.includes(requestedPage) ? requestedPage : "overview" };
   }
-  if (section === "markets") return { section: "Markets", journalPage: "overview" };
-  if (section === "plans") return { section: "Plans", journalPage: "overview" };
-  if (section === "more") return { section: "More", journalPage: "overview" };
-  return { section: "Home", journalPage: "overview" };
+  if (section === "markets") return { active: "Markets", journalPage: "overview" };
+  if (section === "plans") return { active: "Plans", journalPage: "overview" };
+  if (section === "more") return { active: "More", journalPage: "overview" };
+  return { active: "Home", journalPage: "overview" };
 }
 
 function getInitialPath(): string {
