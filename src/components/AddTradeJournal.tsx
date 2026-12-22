@@ -191,10 +191,11 @@ function AddTradeJournal({ onBack, tradeId, onSaved }: { onBack: () => void; tra
   const addEntry = () => setExtraEntries(rows => [...rows, { price: "", quantity: "", enteredAt: value("openedAt"), fee: "0" }]);
   const addExit = () => setPartialExits(rows => [...rows, { price: "", quantity: "", exitedAt: value("closedAt") || "", gross: "", fees: "0", net: "" }]);
 
-  async function saveTrade(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function saveTrade(event?: FormEvent<HTMLFormElement>, asDraft = false) {
+    event?.preventDefault();
     setSaving(true); setSaveError(""); setSaveNotice("");
     let createdTradeId: string | null = null;
+    const updatingExisting = Boolean(recordId);
     try {
       const { data: authData, error: authError } = await supabase.auth.getUser();
       if (authError || !authData.user) throw new Error("Please sign in again before saving this trade.");
@@ -286,6 +287,13 @@ function AddTradeJournal({ onBack, tradeId, onSaved }: { onBack: () => void; tra
       createdTradeId = trade.id;
       setRecordId(trade.id);
 
+      if (updatingExisting) {
+        await Promise.all([
+          supabase.from("trading_journal_entries").delete().eq("trade_id", trade.id),
+          supabase.from("trading_journal_exits").delete().eq("trade_id", trade.id),
+          supabase.from("trading_journal_mistakes").delete().eq("trade_id", trade.id)
+        ]);
+      }
       const entries: EntryRow[] = [];
       if (value("entryPrice") && value("positionSize")) entries.push({ price: value("entryPrice"), quantity: value("positionSize"), enteredAt: value("openedAt"), fee: "0" });
       entries.push(...extraEntries.filter(row => row.price && row.quantity));
@@ -330,11 +338,11 @@ function AddTradeJournal({ onBack, tradeId, onSaved }: { onBack: () => void; tra
         }
       }
 
-      setSaveNotice(uploadWarnings.length
-        ? "Trade saved. Some screenshots could not be attached: " + uploadWarnings.join(", ") + ". You can add them again when editing the trade."
-        : "Trade saved securely to your Trading Journal.");
+      setSaveNotice((asDraft ? "Draft saved successfully. You can continue editing it anytime from Trade History." : "Trade saved successfully to your Trading Journal.")
+        + (uploadWarnings.length ? " Some screenshots could not be attached: " + uploadWarnings.join(", ") + "." : ""));
+      onSaved?.();
     } catch (error) {
-      if (createdTradeId) {
+      if (createdTradeId && !updatingExisting) {
         await supabase.from("trading_journal_trades").delete().eq("id", createdTradeId);
       }
       setSaveError(error instanceof Error ? error.message : "The trade could not be saved. Please try again.");
@@ -342,6 +350,8 @@ function AddTradeJournal({ onBack, tradeId, onSaved }: { onBack: () => void; tra
       setSaving(false);
     }
   }
+
+  if (!editingLoaded) return <div className="trade-history-empty">Loading your saved journal entry…</div>;
 
   if (!editingLoaded) return <div className="trade-history-empty">Loading your saved journal entry…</div>;
 
