@@ -411,3 +411,5 @@
   .market-chart-quote-strip { grid-template-columns:repeat(3,minmax(0,1fr)); row-gap:12px; }
   .market-chart-exit-overlay { top:calc(8px + env(safe-area-inset-top)); right:8px; }
 }
+
+.market-chart-workspace.is-expanded:not(:fullscreen) .market-chart-canvas:after { display:none !important; content:none !important; }

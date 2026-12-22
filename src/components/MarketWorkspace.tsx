@@ -226,10 +226,17 @@ function ChartCanvas({ bars, chartType, indicators }: { bars: MarketBar[]; chart
     const main = mainSeriesRef.current;
     if (!main || !bars.length) return;
     const previous = previousBarsRef.current;
+    const unchangedPrefixLength = bars.length === previous.length ? Math.max(0, previous.length - 1) : previous.length;
     const sameHistory = previous.length > 0
       && bars.length >= previous.length
       && bars.length <= previous.length + 1
-      && previous.every((bar, index) => bars[index]?.time === bar.time);
+      && previous.slice(0, unchangedPrefixLength).every((bar, index) =>
+        bars[index]?.time === bar.time
+        && bars[index]?.open === bar.open
+        && bars[index]?.high === bar.high
+        && bars[index]?.low === bar.low
+        && bars[index]?.close === bar.close
+      );
     const latest = bars[bars.length - 1];
     const mainPoint = chartType === "Candles"
       ? { time: latest.time, open: latest.open, high: latest.high, low: latest.low, close: latest.close }
