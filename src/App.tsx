@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
 import EdgeBrand from "./components/EdgeBrand";
+import AddTradeJournal from "./components/AddTradeJournal";
 
 type AuthMode = "login" | "signup" | "recovery";
 type Section = "Home" | "Markets" | "Plans" | "Journal" | "More";
@@ -88,23 +89,17 @@ function JournalWorkspace({ page, onNavigate, onBack }: {
           ? "Take your time. Capture what you saw, why you acted, how you managed the trade and what you learned."
           : selected?.description || "This journal workspace is being prepared."}</p>
         {isAdd ? (
-          <div className="journal-plan-panel">
-            <div className="journal-plan-heading"><strong>Your guided journal will cover</strong><span>ONE TRADE · ONE COMPLETE RECORD</span></div>
-            <div className="journal-plan-list">
-              {["Trade details and market context", "Market structure, bias and strategy", "Entry, execution and risk management", "Trade outcome and screenshots", "Psychology, mistakes and lessons", "Guided trade mastery review"].map((item, index) => (
-                <div className="journal-plan-item" key={item}><span>{String(index + 1).padStart(2, "0")}</span><strong>{item}</strong><i>Included</i></div>
-              ))}
-            </div>
-            <div className="journal-plan-note">The guided recording form is the next build step. No trade data is being saved yet.</div>
-          </div>
+          <AddTradeJournal onBack={onBack} />
         ) : (
-          <div className="journal-coming-panel">
-            <span className="journal-coming-mark">✦</span>
-            <strong>This journal space is coming next.</strong>
-            <span>We're building it around genuine trade records, not sample data.</span>
-          </div>
+          <>
+            <div className="journal-coming-panel">
+              <span className="journal-coming-mark">✦</span>
+              <strong>This journal space is coming next.</strong>
+              <span>We're building it around genuine trade records, not sample data.</span>
+            </div>
+            <button className="journal-primary-button" type="button" onClick={onBack}>Return to Journal</button>
+          </>
         )}
-        <button className="journal-primary-button" type="button" onClick={onBack}>Return to Journal</button>
       </section>
     );
   }
