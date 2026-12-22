@@ -51,6 +51,25 @@ function parseTime(value: string): number {
   if (!Number.isFinite(milliseconds)) throw new Error("The provider returned an invalid candle timestamp.");
   return Math.floor(milliseconds / 1000);
 }
+
+async function fetchBiQuote(url: URL, attempts = 3): Promise<Response> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      const response = await fetch(url, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (response.ok || (response.status < 500 && response.status !== 429) || attempt === attempts - 1) return response;
+      lastError = new Error("BiQuote temporarily returned HTTP " + response.status + ".");
+    } catch (error) {
+      lastError = error;
+      if (attempt === attempts - 1) break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 350 * (attempt + 1)));
+  }
+  throw lastError instanceof Error ? lastError : new Error("BiQuote could not be reached after retrying.");
+}
 function normalizeTwelveQuote(payload: Record<string, unknown>, symbol: string) {
   return {
     symbol: payload.symbol || symbol, name: payload.name || null, exchange: payload.exchange || null,
@@ -83,7 +102,7 @@ function normalizeBiQuote(payload: Record<string, unknown>, symbol: string) {
 async function biquoteLatest(symbols: string[]): Promise<Record<string, Record<string, unknown>>> {
   const url = new URL("https://biquote.io/api/latest");
   for (const symbol of symbols) url.searchParams.append("symbols", symbol);
-  const response = await fetch(url, { headers: { Accept: "application/json" } });
+  const response = await fetchBiQuote(url);
   const payload = await response.json();
   if (!response.ok) {
     const message = typeof payload?.message === "string" ? payload.message : "BiQuote could not return Forex quotes.";
@@ -174,7 +193,7 @@ Deno.serve(async (req: Request) => {
       if (action === "quote") {
         const quoteEndpoint = new URL("https://biquote.io/api/" + rawSymbol);
         quoteEndpoint.searchParams.set("allowStale", "false");
-        const upstream = await fetch(quoteEndpoint, { headers: { Accept: "application/json" } });
+        const upstream = await fetchBiQuote(quoteEndpoint);
         const payload = await upstream.json();
         if (!upstream.ok) {
           return json({ code: "biquote_unavailable", error: payload?.message || "No current BiQuote quote is available for this pair." }, upstream.status === 404 ? 404 : 502);
@@ -191,7 +210,7 @@ Deno.serve(async (req: Request) => {
         const endpoint = new URL("https://biquote.io/api/" + rawSymbol + "/ohlc");
         endpoint.searchParams.set("interval", interval);
         endpoint.searchParams.set("limit", "200");
-        const upstream = await fetch(endpoint, { headers: { Accept: "application/json" } });
+        const upstream = await fetchBiQuote(endpoint);
         const payload = await upstream.json();
         if (!upstream.ok || !Array.isArray(payload?.bars)) {
           return json({ code: "biquote_history_unavailable", error: payload?.message || "BiQuote returned no historical candles for this pair and timeframe." }, upstream.status === 404 ? 404 : 502);
@@ -264,6 +283,12 @@ Deno.serve(async (req: Request) => {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unexpected market-data error.";
-    return json({ code: "market_data_error", error: message }, 400);
+    const transportFailure = /fetch|connection|timeout|http2|network|biquote could not be reached/i.test(message);
+    return json({
+      code: transportFailure ? "upstream_unavailable" : "market_data_error",
+      error: transportFailure
+        ? "The market-data provider could not be reached after a few attempts. Please retry shortly."
+        : message,
+    }, transportFailure ? 502 : 400);
   }
 });
