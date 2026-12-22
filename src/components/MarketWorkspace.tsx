@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { HubConnectionBuilder, LogLevel } from "@microsoft/signalr";
 import { AreaSeries, CandlestickSeries, ColorType, CrosshairMode, LineSeries, createChart, type UTCTimestamp } from "lightweight-charts";
 import "../market.css";
 import { supabase } from "../lib/supabase";
@@ -164,6 +165,8 @@ type MarketQuote = {
   previousClose: number | null; change: number | null; percentChange: number | null;
   volume: number | null; datetime: string | null; timestamp: number | null;
   exchange: string | null; currency: string | null; isMarketOpen: boolean;
+  provider?: string; dataType?: string; bid?: number | null; ask?: number | null; spread?: number | null;
+  marketState?: string; stale?: boolean; quoteAgeSeconds?: number | null; upstreamSource?: string | null;
 };
 function ChartCanvas({ bars, chartType, indicators }: { bars: MarketBar[]; chartType: string; indicators: string[] }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -225,6 +228,7 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, wa
   const [dataStatus, setDataStatus] = useState<"loading" | "connected" | "error">("loading");
   const [dataMessage, setDataMessage] = useState("Loading verified market data…");
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+  const [dataSource, setDataSource] = useState("Waiting for provider response");
   const timeframes = ["1m", "5m", "15m", "30m", "1H", "4H", "1D", "1W", "1M"];
   const availableIndicators = ["SMA", "EMA", "Bollinger Bands"];
 
@@ -232,7 +236,7 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, wa
     let active = true;
     setBars([]);
     setDataStatus("loading");
-    setDataMessage("Loading historical candles from Twelve Data…");
+    setDataMessage("Loading historical candles from the selected market-data provider…");
     const loadHistory = async () => {
       const { data, error } = await supabase.functions.invoke("market-data", {
         body: { action: "time_series", symbol: instrument.symbol, interval: timeframe },
@@ -253,7 +257,8 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, wa
       })).filter((bar: MarketBar) => Number.isFinite(bar.time) && Number.isFinite(bar.open) && Number.isFinite(bar.high) && Number.isFinite(bar.low) && Number.isFinite(bar.close));
       setBars(nextBars);
       setDataStatus(nextBars.length ? "connected" : "error");
-      setDataMessage(nextBars.length ? "Verified historical candles received from Twelve Data." : "The provider returned no usable candles for this instrument.");
+      setDataMessage(nextBars.length ? (data.note || "Verified historical candles received from " + (data.source || "the provider") + ".") : "The provider returned no usable candles for this instrument.");
+      setDataSource(data.source || "Market data provider");
       setLastUpdated(data.receivedAt || new Date().toISOString());
     };
     void loadHistory();
@@ -276,27 +281,84 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, wa
       }
       setQuote(data.quote as MarketQuote);
       setDataStatus("connected");
-      setDataMessage("Provider quote received. Check the timestamp for freshness.");
+      setDataSource(data.source || data.quote.provider || "Market data provider");
+      setDataMessage(data.quote.provider === "BiQuote"
+        ? (data.quote.marketState === "closed" ? "Forex market closed. Showing the last indicative quote; check its age." : "Indicative live Forex quote. Prices may differ from your broker.")
+        : "Provider quote received. Check the timestamp for freshness.");
       setLastUpdated(data.receivedAt || new Date().toISOString());
     };
     void loadQuote();
     const timer = window.setInterval(() => { void loadQuote(); }, 30000);
     return () => { active = false; window.clearInterval(timer); };
   }, [instrument.symbol]);
+
+  useEffect(() => {
+    if (instrument.category !== "Forex") return;
+    let active = true;
+    const connection = new HubConnectionBuilder()
+      .withUrl("https://biquote.io/hubs/tick")
+      .withAutomaticReconnect()
+      .configureLogging(LogLevel.Warning)
+      .build();
+    const receiveTick = (tick: Record<string, unknown>) => {
+      if (!active || tick.symbol !== instrument.symbol) return;
+      const timestamp = typeof tick.timestamp === "string" ? Date.parse(tick.timestamp) : Number.NaN;
+      const marketState = typeof tick.marketState === "string" ? tick.marketState : "open";
+      const age = typeof tick.quoteAgeSeconds === "number" ? tick.quoteAgeSeconds : null;
+      setQuote((current) => ({
+        ...(current || { open: null, previousClose: null, change: null, volume: null }),
+        close: typeof tick.mid === "number" ? tick.mid : null,
+        high: typeof tick.high === "number" ? tick.high : current?.high ?? null,
+        low: typeof tick.low === "number" ? tick.low : current?.low ?? null,
+        percentChange: marketState === "closed" ? null : typeof tick.dayDiffPercent === "number" ? tick.dayDiffPercent : null,
+        datetime: typeof tick.timestamp === "string" ? tick.timestamp : null,
+        timestamp: Number.isFinite(timestamp) ? Math.floor(timestamp / 1000) : null,
+        exchange: "Forex", currency: "Indicative · BiQuote", isMarketOpen: marketState !== "closed",
+        provider: "BiQuote", dataType: "Indicative live",
+        bid: typeof tick.bid === "number" ? tick.bid : null,
+        ask: typeof tick.ask === "number" ? tick.ask : null,
+        spread: typeof tick.spread === "number" ? tick.spread : null,
+        marketState, stale: tick.stale === true, quoteAgeSeconds: age,
+        upstreamSource: typeof tick.source === "string" ? tick.source : null,
+      }));
+      setDataStatus("connected");
+      setDataSource("BiQuote · SignalR");
+      setDataMessage(tick.stale === true
+        ? "Last indicative quote is stale (" + (age ?? "unknown") + " seconds old)."
+        : "Indicative live Forex ticks received. Prices may differ from your broker.");
+      if (Number.isFinite(timestamp)) setLastUpdated(new Date(timestamp).toISOString());
+    };
+    connection.on("ReceiveTick", receiveTick);
+    const subscribe = async () => {
+      await connection.start();
+      if (active) await connection.invoke("Subscribe", [instrument.symbol]);
+    };
+    void subscribe().catch(() => {
+      if (active) setDataMessage("Live stream unavailable. Periodic quote refresh remains active.");
+    });
+    connection.onreconnected(() => {
+      if (active) void connection.invoke("Subscribe", [instrument.symbol]).catch(() => undefined);
+    });
+    return () => {
+      active = false;
+      connection.off("ReceiveTick", receiveTick);
+      void connection.stop();
+    };
+  }, [instrument.category, instrument.symbol]);
   return (
     <section className={expanded ? "market-chart-workspace is-expanded" : "market-chart-workspace"}>
       <div className="market-chart-toolbar">
         <div className="market-chart-symbol"><InstrumentMark instrument={instrument} /><div><strong>{formatSymbol(instrument.symbol)}</strong><small>{instrument.name}</small></div>
           <button type="button" className={watched ? "market-star-button is-active" : "market-star-button"} onClick={onToggleWatch} aria-pressed={watched} aria-label={watched ? "Remove from watchlist" : "Add to watchlist"} title={watched ? "Remove from watchlist" : "Add to watchlist"}>{watched ? "★" : "☆"}</button>
         </div>
-        <div className="market-chart-toolbar-actions"><span className={"market-data-state " + (dataStatus === "connected" ? "is-connected" : dataStatus === "error" ? "is-error" : "")}><i /> {dataStatus === "connected" ? "Provider connected" : dataStatus === "loading" ? "Loading provider data" : "Data unavailable"}</span><button type="button" className="market-chart-expand" onClick={onExpand}>{expanded ? "Exit chart" : "Landscape chart"} <span>⛶</span></button></div>
+        <div className="market-chart-toolbar-actions"><span className={"market-data-state " + (dataStatus === "connected" ? "is-connected" : dataStatus === "error" ? "is-error" : "")}><i /> {dataStatus === "connected" ? (quote?.provider === "BiQuote" ? "Indicative live" : "Provider connected") : dataStatus === "loading" ? "Loading provider data" : "Data unavailable"}</span><button type="button" className="market-chart-expand" onClick={onExpand}>{expanded ? "Exit chart" : "Landscape chart"} <span>⛶</span></button></div>
       </div>
       <div className="market-chart-quote-strip">
         <div><small>LAST PRICE</small><strong>{quote?.close === null || quote?.close === undefined ? "—" : quote.close.toLocaleString(undefined, { maximumFractionDigits: 8 })}</strong></div>
         <div><small>CHANGE</small><strong className={quote?.percentChange === null || quote?.percentChange === undefined ? "" : quote.percentChange >= 0 ? "market-positive" : "market-negative"}>{quote?.percentChange === null || quote?.percentChange === undefined ? "—" : (quote.percentChange > 0 ? "+" : "") + quote.percentChange.toFixed(2) + "%"}</strong></div>
         <div><small>DAY HIGH</small><strong>{quote?.high === null || quote?.high === undefined ? "—" : quote.high.toLocaleString(undefined, { maximumFractionDigits: 8 })}</strong></div>
         <div><small>DAY LOW</small><strong>{quote?.low === null || quote?.low === undefined ? "—" : quote.low.toLocaleString(undefined, { maximumFractionDigits: 8 })}</strong></div>
-        <div><small>VOLUME</small><strong>{quote?.volume === null || quote?.volume === undefined ? "—" : quote.volume.toLocaleString()}</strong></div>
+        <div><small>{quote?.provider === "BiQuote" ? "BID / ASK" : "VOLUME"}</small><strong>{quote?.provider === "BiQuote" ? (quote.bid == null || quote.ask == null ? "—" : quote.bid.toFixed(5) + " / " + quote.ask.toFixed(5)) : quote?.volume === null || quote?.volume === undefined ? "—" : quote.volume.toLocaleString()}</strong></div>
       </div>
       <div className="market-chart-controls">
         <div className="market-timeframes" aria-label="Chart timeframe">{timeframes.map((item) => <button key={item} type="button" className={timeframe === item ? "active" : ""} aria-pressed={timeframe === item} onClick={() => setTimeframe(item)}>{item}</button>)}</div>
@@ -306,7 +368,7 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, wa
         {bars.length ? <ChartCanvas bars={bars} chartType={chartType} indicators={indicators} /> : <div className="market-chart-data-empty"><strong>{dataStatus === "loading" ? "Connecting to market data…" : "No verified chart data available"}</strong><p>{dataMessage}</p><small>Chart candles are never generated or substituted with sample values.</small></div>}
       </div>
       <div className="market-indicator-row"><span>Overlays</span>{availableIndicators.map((item) => <button type="button" key={item} className={indicators.includes(item) ? "active" : ""} aria-pressed={indicators.includes(item)} onClick={() => setIndicators((current) => current.includes(item) ? current.filter((value) => value !== item) : [...current, item])}>{item}</button>)}</div>
-      <div className="market-chart-footer-note"><span>Source: Twelve Data</span><span>{lastUpdated ? "Last response: " + new Date(lastUpdated).toLocaleString() : "Waiting for provider response"}</span></div>
+      <div className="market-chart-footer-note"><span>Source: {dataSource}{quote?.provider === "BiQuote" ? " · Indicative prices" : ""}</span><span>{lastUpdated ? "Last update: " + new Date(lastUpdated).toLocaleString() : "Waiting for provider response"}</span></div>
       <div className="market-chart-mobile-help">For the widest chart, rotate your phone to landscape. Use Landscape chart to expand the workspace; your browser may ask permission to lock orientation.</div>
       <div className="market-chart-quick-pairs"><label htmlFor="market-chart-pair">Switch instrument</label><select id="market-chart-pair" value={instrument.symbol} onChange={(event) => onSelectInstrument(event.target.value)}>{instruments.map((item) => <option key={item.symbol} value={item.symbol}>{formatSymbol(item.symbol)} · {item.category}</option>)}</select></div>
     </section>
