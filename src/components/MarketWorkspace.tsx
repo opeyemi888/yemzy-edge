@@ -271,10 +271,7 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, wa
         const response = error?.context as Response | undefined;
         const details = response ? await response.clone().json().catch(() => null) : null;
         setQuote(null);
-        if (!bars.length) {
-          setDataStatus("error");
-          setDataMessage(details?.error || data?.error || error?.message || "A current provider quote is not available.");
-        }
+        setDataMessage(details?.error || data?.error || error?.message || "A current provider quote is not available.");
         return;
       }
       setQuote(data.quote as MarketQuote);
