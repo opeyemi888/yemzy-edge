@@ -5,6 +5,7 @@ import EdgeBrand from "./components/EdgeBrand";
 import AddTradeJournal from "./components/AddTradeJournal";
 import TradeHistory from "./components/TradeHistory";
 import TradingCalendar from "./components/TradingCalendar";
+import MarketWorkspace from "./components/MarketWorkspace";
 
 type AuthMode = "login" | "signup" | "recovery";
 type Section = "Home" | "Markets" | "Plans" | "Journal" | "More";
@@ -65,7 +66,8 @@ function ComingSoon({ section, onHome }: { section: Section; onHome: () => void 
 
 type JournalPageKey = "overview" | "add" | "calendar" | "history" | "reviews" | "integrations";
 
-type EdgeRoute = { active: Section; journalPage: JournalPageKey };
+type MarketPageKey = "overview" | "watchlist" | "instruments" | "charts" | "analysis" | "events" | "instrument";
+type EdgeRoute = { active: Section; journalPage: JournalPageKey; marketPage?: MarketPageKey; marketSymbol?: string | null };
 
 function routeFromPath(pathname: string): EdgeRoute {
   const basePath = import.meta.env.BASE_URL.endsWith("/")
@@ -77,12 +79,20 @@ function routeFromPath(pathname: string): EdgeRoute {
   const segments = relativePath.split("/").filter(Boolean);
   const section = segments[0]?.toLowerCase();
 
+  if (section === "markets") {
+    const requestedPage = segments[1] as MarketPageKey | undefined;
+    const pages: MarketPageKey[] = ["watchlist", "instruments", "charts", "analysis", "events"];
+    if (requestedPage === "instrument") {
+      const symbol = segments[2]?.toUpperCase() || null;
+      return { active: "Markets", journalPage: "overview", marketPage: "instrument", marketSymbol: symbol };
+    }
+    return { active: "Markets", journalPage: "overview", marketPage: requestedPage && pages.includes(requestedPage) ? requestedPage : "overview", marketSymbol: null };
+  }
   if (section === "journal") {
     const requestedPage = segments[1] as JournalPageKey | undefined;
     const pages: JournalPageKey[] = ["add", "calendar", "history", "reviews", "integrations"];
     return { active: "Journal", journalPage: requestedPage && pages.includes(requestedPage) ? requestedPage : "overview" };
   }
-  if (section === "markets") return { active: "Markets", journalPage: "overview" };
   if (section === "plans") return { active: "Plans", journalPage: "overview" };
   if (section === "more") return { active: "More", journalPage: "overview" };
   return { active: "Home", journalPage: "overview" };
@@ -237,6 +247,8 @@ function PerformanceChart() {
 
 function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Session; onLogout: () => void; route: EdgeRoute; onNavigateRoute: (path: string) => void }) {
   const { active, journalPage } = route;
+  const marketPage = route.marketPage || "overview";
+  const marketSymbol = route.marketSymbol || null;
   const [menuOpen, setMenuOpen] = useState(false);
   const [inspirationIndex, setInspirationIndex] = useState(0);
   const inspirationInitialized = useRef(false);
@@ -284,7 +296,7 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
           {navigation.map((item) => (
             <button key={item.label} className={active === item.label ? "nav-item active" : "nav-item"} onClick={() => selectSection(item.label)} type="button">
               <span className="nav-icon">{item.icon}</span><span>{item.label}</span>
-              {item.label !== "Home" && item.label !== "Journal" && <small>Coming soon</small>}
+              {(item.label === "Plans" || item.label === "More") && <small>Coming soon</small>}
             </button>
           ))}
         </nav>
@@ -390,6 +402,8 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
 
         {active === "Journal" ? (
           <div className="dashboard-content"><JournalWorkspace page={journalPage} onNavigate={selectJournalPage} onBack={() => selectJournalPage("overview")} /></div>
+        ) : active === "Markets" ? (
+          <div className="dashboard-content"><MarketWorkspace page={marketPage} symbol={marketSymbol} userId={session.user.id} onNavigate={onNavigateRoute} /></div>
         ) : active === "Home" ? (
           <div className="dashboard-content">
             <div className="home-heading">
