@@ -46,10 +46,15 @@ const choiceSets: Record<string, string[]> = {
   mistakeType: ["Entered too early", "Entered too late", "Chased price / FOMO", "Moved stop loss", "Removed stop loss", "Risked too much", "Exited too early", "Held too long", "Ignored my plan", "Revenge traded", "Overtraded", "Poor analysis", "Execution / platform error", "Other"]
 };
 
-const numeric = (value: string) => value.trim() === "" ? null : Number(value);
+const numeric = (value: string) => {
+  if (!value.trim()) return null;
+  const cleaned = value.replace(/[₦$€£¥₹,\\s]/g, "");
+  const parsed = Number(cleaned);
+  return Number.isFinite(parsed) ? parsed : null;
+};
 const dateValue = (value: string) => value ? new Date(value).toISOString() : null;
 
-function AddTradeJournal({ onBack }: { onBack: () => void }) {
+function AddTradeJournal({ onBack, tradeId, onSaved }: { onBack: () => void; tradeId?: string | null; onSaved?: () => void }) {
   const [answers, setAnswers] = useState<Answers>({ status: "Open", accountCurrency: "USD" });
   const [activeSection, setActiveSection] = useState("basics");
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
@@ -60,6 +65,51 @@ function AddTradeJournal({ onBack }: { onBack: () => void }) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [saveNotice, setSaveNotice] = useState("");
+  const [recordId, setRecordId] = useState<string | null>(tradeId || null);
+  const [editingLoaded, setEditingLoaded] = useState(!tradeId);
+
+  useEffect(() => {
+    if (!tradeId) return;
+    let active = true;
+    (async () => {
+      const { data, error } = await supabase.from("trading_journal_trades").select("*").eq("id", tradeId).single();
+      if (!active) return;
+      if (error || !data) { setSaveError("This journal entry could not be opened. Please return to Trade History and try again."); setEditingLoaded(true); return; }
+      const map: Record<string, string> = {
+        account: "account_name", accountCurrency: "account_currency", market: "market", instrument: "instrument",
+        direction: "direction", status: "status", openedAt: "opened_at", closedAt: "closed_at",
+        timeframe: "analysis_timeframe", session: "trading_session", bias: "directional_bias",
+        structure: "market_structure", liquidity: "liquidity_area", confirmation: "entry_confirmation",
+        entryReason: "entry_reason", invalidation: "invalidation", contextNotes: "market_context",
+        marketCondition: "market_condition", entryMethod: "entry_method", orderType: "entry_order_type",
+        confidence: "confidence_before", entryPrice: "average_entry_price", stopPrice: "stop_price",
+        targetPrice: "initial_target_price", positionSize: "position_size", positionUnit: "position_unit",
+        accountBalance: "account_balance_before", plannedRisk: "planned_risk_amount",
+        plannedRiskPercent: "planned_risk_percent", actualRisk: "actual_risk_amount",
+        actualRiskPercent: "actual_risk_percent", plannedRR: "planned_risk_reward",
+        riskRewardOverride: "risk_reward_override", grossResult: "gross_result", netResult: "net_result",
+        resultCurrency: "result_currency", fees: "fees_total", exitPrice: "average_exit_price",
+        exitReason: "exit_reason", execution: "execution_quality", emotionBefore: "emotion_before",
+        emotionDuring: "emotion_during", emotionAfter: "emotion_after", followedPlan: "followed_plan",
+        outcomeNotes: "outcome_notes", whatWentWell: "what_went_well", lesson: "lesson", nextTime: "next_time"
+      };
+      const restored: Answers = {};
+      Object.entries(map).forEach(([key, column]) => {
+        const raw = (data as Record<string, unknown>)[column];
+        if (raw !== null && raw !== undefined) restored[key] = key === "openedAt" || key === "closedAt"
+          ? new Date(String(raw)).toISOString().slice(0, 16) : String(raw);
+      });
+      restored.managementBehaviour = String(data.management_behaviour || "");
+      restored.managementNotes = "";
+      restored.disciplineNotes = String(data.discipline_notes || "");
+      restored.mistakeDetails = "";
+      restored.madeMistake = data.made_mistake === true ? "Yes" : data.made_mistake === false ? "No" : "";
+      setAnswers(current => ({ ...current, ...restored }));
+      setRecordId(tradeId);
+      setEditingLoaded(true);
+    })();
+    return () => { active = false; };
+  }, [tradeId]);
 
   const set = (key: string, value: string) => setAnswers(current => ({ ...current, [key]: value }));
   const value = (key: string) => answers[key] || "";
@@ -171,14 +221,14 @@ function AddTradeJournal({ onBack }: { onBack: () => void }) {
       const aggregatedFees = exitsForSave.length ? exitsForSave.reduce((total, row) => total + Number(row.fees || 0), 0) : null;
       const exitQuantity = exitsForSave.reduce((total, row) => total + Number(row.quantity || 0), 0);
       const weightedExit = exitQuantity > 0 ? exitsForSave.reduce((total, row) => total + Number(row.price) * Number(row.quantity), 0) / exitQuantity : null;
-      const { data: trade, error } = await supabase.from("trading_journal_trades").insert({
+      const tradePayload = {
         user_id: userId,
         account_name: value("account"),
         account_currency: (value("accountCurrency") || "USD").toUpperCase(),
         market: value("market"),
         instrument: value("instrument").trim().toUpperCase(),
         direction: value("direction"),
-        status: value("status"),
+        status: asDraft ? "Draft" : value("status"),
         opened_at: dateValue(value("openedAt")),
         closed_at: isClosed ? dateValue(value("closedAt")) : null,
         analysis_timeframe: value("timeframe") || null,
@@ -291,24 +341,24 @@ function AddTradeJournal({ onBack }: { onBack: () => void }) {
       <button className="journal-back-link" type="button" onClick={onBack}>← Back to Trading Journal</button>
       <div className="add-trade-heading">
         <span className="section-kicker">YEMZY EDGE / TRADING JOURNAL / NEW ENTRY</span>
-        <h1>Record your trade.</h1>
+        <h1>{tradeId ? "Continue your trade journal." : "Record your trade."}</h1>
         <p>Capture what you knew, why you acted, how you managed the trade and what you learned.</p>
-        <div className="add-trade-honesty"><strong>One trade. One honest record.</strong><span>Written notes and screenshots are optional. Calculations are automatic where the available information supports them; you can override the risk percentage and risk-to-reward figures.</span></div>
+        <div className="add-trade-honesty"><strong>Save your progress whenever you need.</strong><span>Written notes and screenshots are optional. Calculations are automatic where the available information supports them; you can override the risk percentage and risk-to-reward figures.</span></div>
       </div>
       <nav className="trade-section-nav" aria-label="Trade journal sections">
         {[[ "basics", "Trade" ],[ "context", "Analysis" ],[ "risk", "Risk & execution" ],[ "result", "Outcome" ],[ "mindset", "Psychology" ],[ "learning", "Mistakes & lessons" ]].map(([id,label]) => (
           <button type="button" key={id} className={activeSection === id ? "active" : ""} onClick={() => { setActiveSection(id); document.getElementById("trade-section-" + id)?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>{label}</button>
         ))}
       </nav>
-      <form className="add-trade-form" onSubmit={saveTrade}>
+      <form className="add-trade-form" onSubmit={(event) => void saveTrade(event)}>
         {section("trade-section-basics","01","Trade details","Identify the account, instrument and basic trade information.",
           <>{field("account","Trading account",explainers.account,"e.g. Exness Live USD", "text", true)}{field("accountCurrency","Account currency","Currency used for this trading account.","USD")}{select("market","Market",choiceSets.market,explainers.market,true)}{field("instrument","Instrument / symbol",explainers.instrument,"e.g. EURUSD, BTCUSDT, NAS100","text",true)}{select("direction","Direction",choiceSets.direction,undefined,true)}{select("status","Trade status",choiceSets.status)}{field("openedAt","Entry date and time","Use the date and time you actually entered the trade.","","datetime-local",true)}{select("timeframe","Analysis timeframe",choiceSets.timeframe,explainers.timeframe)}{select("session","Trading session",choiceSets.session)}{select("entryMethod","How did you enter this trade?",choiceSets.entryMethod,"Choose the entry approach you actually used.")}</>
         )}
         {section("trade-section-context","02","Your analysis & trade idea","Capture the reasoning behind the decision before hindsight changes your memory.",
           <>{select("bias","Directional bias",choiceSets.bias,explainers.bias)}{select("structure","Market structure",choiceSets.structure,explainers.structure)}{select("marketCondition","Market condition",choiceSets.condition,"What was the broader market doing around entry?")}{select("liquidity","Liquidity / key area",choiceSets.liquidity)}{select("confirmation","Entry confirmation",choiceSets.confirmation,explainers.confirmation)}{area("entryReason","Why did you take this trade?",explainers.entryReason)}{area("invalidation","What would invalidate your idea?",explainers.invalidation)}{area("contextNotes","Additional market context (optional)","News, economic events, related assets, unusual volatility or anything else that influenced the decision.")}</>
         )}
-        {section("trade-section-risk","03","Risk, entry & execution","Record the plan and what actually happened. EDGE calculates what it safely can from your inputs.",
-          <>{field("accountBalance","Account balance before entry","Your account balance/equity immediately before opening this trade. Used to calculate risk percentage.","","number")}{field("entryPrice","Average entry price","Record the average fill price if there were multiple entries.","","number")}{field("stopPrice","Stop loss / invalidation price",explainers.stop,"","number")}{field("targetPrice","Initial target price",explainers.target,"","number")}{field("positionSize","Initial position size / quantity","Include the unit where needed, such as lots, shares or contracts.","","number")}{field("positionUnit","Position unit","Examples: lots, shares, contracts, BTC, units.")}{field("plannedRisk","Planned risk amount",explainers.risk,"","number")}{field("plannedRiskPercent","Planned risk (%) — override","Leave blank to use EDGE's calculated percentage.","","number")}{field("actualRisk","Actual risk amount","What you were genuinely exposed to if the stop/invalidation was hit. Leave blank if unknown.","","number")}{field("actualRiskPercent","Actual risk (%) — override","Leave blank to use the calculation from actual risk and starting balance.","","number")}{field("plannedRR","Planned R:R","Your own planned figure, if you already calculated it.","","number")}{field("riskRewardOverride","R:R override","Optional. Leave blank to use EDGE's calculated price-based R:R.","","number")}{select("orderType","Order type",choiceSets.orderType)}{select("execution","How well did you execute your plan?",choiceSets.execution,explainers.execution)}{select("managementBehaviour","How did you manage the trade?",choiceSets.management,explainers.management)}{area("managementNotes","Management details (optional)","For example, why you moved a stop, scaled in, or exited early.")}{field("fees","Total fees / commission / funding","Enter the total in your account currency if known.","","number")}
+        {section("trade-section-risk","03","Risk & Trade Management","Record the plan and what actually happened. EDGE calculates what it safely can from your inputs.",
+          <>{field("accountBalance","Account balance before entry","Enter the amount with or without a currency symbol or commas. Example: ₦500,000 or $1,000. Your account currency above tells EDGE which currency this is.","e.g. ₦500,000") }{field("entryPrice","Average entry price","Record the average fill price if there were multiple entries.","","number")}{field("stopPrice","Stop loss / invalidation price",explainers.stop,"","number")}{field("targetPrice","Initial target price",explainers.target,"","number")}{field("positionSize","Initial position size / quantity","Include the unit where needed, such as lots, shares or contracts.","","number")}{field("positionUnit","Position unit","Examples: lots, shares, contracts, BTC, units.")}{field("plannedRisk","Planned risk amount",explainers.risk,"","number")}{field("plannedRiskPercent","Planned risk (%) — override","Leave blank to use EDGE's calculated percentage.","","number")}{field("actualRisk","Actual risk amount","What you were genuinely exposed to if the stop/invalidation was hit. Leave blank if unknown.","","number")}{field("actualRiskPercent","Actual risk (%) — override","Leave blank to use the calculation from actual risk and starting balance.","","number")}{field("plannedRR","Planned R:R","Your own planned figure, if you already calculated it.","","number")}{field("riskRewardOverride","R:R override","Optional. Leave blank to use EDGE's calculated price-based R:R.","","number")}{select("orderType","Order type",choiceSets.orderType)}{select("execution","How well did you execute your plan?",choiceSets.execution,explainers.execution)}{select("managementBehaviour","How did you manage the trade?",choiceSets.management,explainers.management)}{area("managementNotes","Management details (optional)","For example, why you moved a stop, scaled in, or exited early.")}{field("fees","Total fees / commission / funding","Enter the total in your account currency if known.","","number")}
             <div className="trade-field trade-field-wide"><span>EDGE calculations</span><small>These are estimates from the figures you entered. Price-based R:R is only calculated when entry, stop, target and direction form a valid setup. P/L is not guessed from price alone because contract sizes and pip/point values differ by market.</small><div className="trade-calculation-row"><strong>Planned risk %</strong><b>{calculations.plannedPercent === null ? "Add balance and planned risk" : calculations.plannedPercent.toFixed(2) + "%"}</b></div><div className="trade-calculation-row"><strong>Actual risk %</strong><b>{calculations.actualPercent === null ? "Add balance and actual risk" : calculations.actualPercent.toFixed(2) + "%"}</b></div><div className="trade-calculation-row"><strong>Calculated R:R</strong><b>{calculations.rr === null ? "Add valid entry, stop and target" : "1:" + calculations.rr.toFixed(2)}</b></div></div>
             <div className="trade-field trade-field-wide"><span>Additional entries <em>Optional</em></span><small>Record each scale-in separately. The first entry is taken from the average entry and initial position size above.</small>{extraEntries.map((row,index) => <div className="trade-repeat-row" key={index}><input aria-label={"Entry "+(index+2)+" price"} type="number" step="any" placeholder="Entry price" value={row.price} onChange={e=>setExtraEntries(rows=>rows.map((r,i)=>i===index?{...r,price:e.target.value}:r))}/><input aria-label={"Entry "+(index+2)+" quantity"} type="number" step="any" placeholder="Quantity" value={row.quantity} onChange={e=>setExtraEntries(rows=>rows.map((r,i)=>i===index?{...r,quantity:e.target.value}:r))}/><input aria-label={"Entry "+(index+2)+" time"} type="datetime-local" value={row.enteredAt} onChange={e=>setExtraEntries(rows=>rows.map((r,i)=>i===index?{...r,enteredAt:e.target.value}:r))}/><button type="button" onClick={()=>setExtraEntries(rows=>rows.filter((_,i)=>i!==index))}>Remove</button></div>)}<button type="button" className="trade-secondary-button" onClick={addEntry}>+ Add another entry</button></div>
           </>
@@ -325,7 +375,11 @@ function AddTradeJournal({ onBack }: { onBack: () => void }) {
         )}
         {saveError && <div className="trade-save-error" role="alert">{saveError}</div>}
         {saveNotice && <div className="trade-preview-panel" role="status"><strong>{saveNotice}</strong><p>Your record is now stored in your private journal.</p><button type="button" className="trade-secondary-button" onClick={onBack}>Return to Trading Journal</button></div>}
-        <div className="trade-form-actions"><button type="button" className="trade-secondary-button" onClick={onBack}>Exit form</button><button type="submit" className="journal-primary-button" disabled={saving || Boolean(saveNotice)}>{saving ? "Saving securely…" : "Save trade to Journal"}</button></div>
+        <div className="trade-form-actions">
+          <button type="button" className="trade-secondary-button" onClick={onBack}>Exit form</button>
+          <button type="button" className="trade-secondary-button" disabled={saving} onClick={() => void saveTrade(undefined, true)}>{saving ? "Saving…" : "Save draft"}</button>
+          <button type="submit" className="journal-primary-button" disabled={saving || Boolean(saveNotice)}>{saving ? "Saving securely…" : "Save trade to Journal"}</button>
+        </div>
       </form>
     </section>
   );
