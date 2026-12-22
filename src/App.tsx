@@ -71,7 +71,7 @@ function JournalWorkspace({ page, onNavigate, onBack }: {
   const cards: { key: JournalPageKey; icon: string; title: string; description: string; status: string }[] = [
     { key: "add", icon: "+", title: "Add Journal", description: "Record a trade, explain your decisions and learn from the experience.", status: "Start a journal entry" },
     { key: "calendar", icon: "▦", title: "Trading Calendar", description: "See your daily trading outcomes in a clear calendar.", status: "Coming soon" },
-    { key: "history", icon: "↺", title: "Trade History", description: "Find, filter and revisit your recorded trades.", status: "Coming soon" },
+    { key: "history", icon: "↺", title: "Trade History", description: "Find, filter and revisit your recorded trades.", status: "Open trade history" },
     { key: "reviews", icon: "✎", title: "Trade Reviews", description: "Revisit your execution, mistakes and lessons learned.", status: "Coming soon" },
     { key: "integrations", icon: "⇄", title: "Broker Integrations", description: "Connect supported brokers and exchanges in a future release.", status: "Planned for later" },
   ];
@@ -94,8 +94,6 @@ function JournalWorkspace({ page, onNavigate, onBack }: {
           <div className="trade-history-preview">
             <div className="trade-history-intro"><span className="section-kicker">YOUR RECORDED TRADES</span><h2>A simple conversation-style history.</h2><p>When you save a journal, it will appear here as a compact row. Tap any trade to open its full journal, answers, result and screenshots.</p></div>
             <div className="trade-history-empty"><span>▤</span><strong>No trade journals yet</strong><p>Your saved trades will appear here. No sample trades or made-up results.</p><button type="button" className="journal-primary-button" onClick={() => onNavigate("add")}>Add your first trade</button></div>
-            <div className="trade-history-row-guide"><div className="trade-history-avatar">EUR</div><div className="trade-history-row-copy"><strong>Compact trade preview</strong><span>Instrument · direction · date · short note</span></div><span className="trade-history-row-result">P/L</span><span className="trade-history-row-chevron">›</span></div>
-            <small className="trade-history-guide-note">Layout guide only — this is not a real or saved trade.</small>
           </div>
         ) : (
           <>
