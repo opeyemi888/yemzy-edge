@@ -69,7 +69,8 @@ function JournalWorkspace({ page, onNavigate, onBack }: {
   onNavigate: (next: JournalPageKey) => void;
   onBack: () => void;
 }) {
-  const [editingTradeId, setEditingTradeId] = useState<string | null>(null);\n  const cards: { key: JournalPageKey; icon: string; title: string; description: string; status: string }[] = [
+  const [editingTradeId, setEditingTradeId] = useState<string | null>(null);
+  const cards: { key: JournalPageKey; icon: string; title: string; description: string; status: string }[] = [
     { key: "add", icon: "+", title: "Add Journal", description: "Record a trade, explain your decisions and learn from the experience.", status: "Start a journal entry" },
     { key: "calendar", icon: "▦", title: "Trading Calendar", description: "See your daily trading outcomes in a clear calendar.", status: "Coming soon" },
     { key: "history", icon: "↺", title: "Trade History", description: "Find, filter and revisit your recorded trades.", status: "Open trade history" },
