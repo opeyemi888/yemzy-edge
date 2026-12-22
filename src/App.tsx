@@ -1,10 +1,35 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
 import EdgeBrand from "./components/EdgeBrand";
 
 type AuthMode = "login" | "signup" | "recovery";
 type Section = "Home" | "Markets" | "Plans" | "Journal" | "More";
+
+const inspirations = [
+  { title: "Every day is a new beginning.", meaning: "A new sunrise brings another opportunity to learn, improve and grow.", image: "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1200&q=85", alt: "Golden sunrise over a peaceful landscape" },
+  { title: "Progress is a journey.", meaning: "The road ahead may be long, but every patient step moves you forward.", image: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1200&q=85", alt: "Open landscape stretching into the distance" },
+  { title: "Rise above the noise.", meaning: "Keep your vision clear and your courage stronger than the distractions around you.", image: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=85", alt: "Majestic mountain peaks above the clouds" },
+  { title: "Find your balance.", meaning: "A calm mind and a steady pace help you make thoughtful decisions.", image: "https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=1200&q=85", alt: "Calm ocean meeting the horizon" },
+  { title: "See the bigger picture.", meaning: "Step back, gain perspective and remember that one moment never defines the whole journey.", image: "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1200&q=85", alt: "Still lake reflecting distant mountains" },
+  { title: "Let hope find a way.", meaning: "Even when the path feels unclear, a little light can help you find your direction.", image: "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1200&q=85", alt: "Sunlight filtering through a green forest" },
+  { title: "Growth takes time.", meaning: "Like a flower, meaningful progress needs patience, care and room to bloom.", image: "https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=1200&q=85", alt: "Flowers blooming in soft natural light" },
+  { title: "Keep your light shining.", meaning: "You can become a source of direction and encouragement, even in uncertain moments.", image: "https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1200&q=85", alt: "Warm sunlight over a wide open landscape" },
+  { title: "Strong roots, steady growth.", meaning: "Build your foundations with good habits, patience and values that last.", image: "https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=1200&q=85", alt: "Tall trees rooted in a peaceful woodland" },
+  { title: "Change can be beautiful.", meaning: "Every new chapter gives you a chance to learn, adapt and become more than before.", image: "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=1200&q=85", alt: "A woodland path in changing light" },
+  { title: "Determination reaches heights.", meaning: "Big goals are reached through small decisions repeated with commitment.", image: "https://images.unsplash.com/photo-1454496522488-7a8e488e8606?auto=format&fit=crop&w=1200&q=85", alt: "Snow-covered mountain summit" },
+  { title: "Make room for stillness.", meaning: "Quiet moments can restore your focus and help you hear what matters.", image: "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1200&q=85", alt: "Peaceful lake and mountain scenery" },
+  { title: "There is a way forward.", meaning: "Challenges are part of the journey; patience and courage help you cross them.", image: "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=1200&q=85&sat=-15", alt: "A path leading through a quiet forest" },
+  { title: "Even the night holds wonder.", meaning: "Difficult seasons do not erase possibility. Keep faith in what can still unfold.", image: "https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=1200&q=85", alt: "Stars shining across a deep night sky" },
+  { title: "Be grateful. Keep becoming.", meaning: "Appreciate how far you have come while staying open to all you can still become.", image: "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1200&q=85&sat=-15", alt: "Soft golden light across the horizon" },
+];
+
+function greetingForNow() {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
 
 const navigation: { label: Section; icon: string }[] = [
   { label: "Home", icon: "⌂" },
@@ -87,6 +112,21 @@ function PerformanceChart() {
 
 function Dashboard({ session, onLogout }: { session: Session; onLogout: () => void }) {
   const [active, setActive] = useState<Section>("Home");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [inspirationIndex, setInspirationIndex] = useState(0);
+  const inspirationInitialized = useRef(false);
+  useEffect(() => {
+    if (inspirationInitialized.current) return;
+    inspirationInitialized.current = true;
+    const key = "yemzy-edge-inspiration:" + session.user.id;
+    const stored = window.localStorage.getItem(key);
+    const previous = stored === null ? -1 : Number(stored);
+    const next = Number.isInteger(previous) && previous >= 0 ? (previous + 1) % inspirations.length : 0;
+    setInspirationIndex(next);
+    window.localStorage.setItem(key, String(next));
+  }, [session.user.id]);
+  const inspiration = inspirations[inspirationIndex];
+  const greeting = greetingForNow();
   const metadataName = session.user.user_metadata?.full_name;
   const firstName = typeof metadataName === "string" && metadataName.trim()
     ? metadataName.trim().split(/\s+/)[0]
@@ -111,7 +151,6 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-status"><span className="status-dot" /> Workspace ready</div>
-          <button className="sidebar-logout" type="button" onClick={onLogout}>↗ <span>Log out</span></button>
         </div>
       </aside>
 
@@ -119,7 +158,30 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
         <header className="dashboard-topbar">
           <div className="topbar-mobile-brand"><EdgeBrand compact /></div>
           <div className="topbar-context"><span className="status-dot" /> PERSONAL TRADING WORKSPACE</div>
-          <div className="profile-chip"><span className="profile-avatar">{firstName.slice(0, 1).toUpperCase()}</span><span>{firstName}</span></div>
+          <div className="topbar-actions">
+            <div className="profile-chip"><span className="profile-avatar">{firstName.slice(0, 1).toUpperCase()}</span><span>{firstName}</span></div>
+            <div className="account-menu-wrap">
+              <button className={menuOpen ? "menu-toggle open" : "menu-toggle"} type="button" aria-label="Open account menu" aria-expanded={menuOpen} aria-controls="account-menu" onClick={() => setMenuOpen((open) => !open)}>
+                <span /><span /><span />
+              </button>
+              {menuOpen && <div className="account-menu" id="account-menu">
+                <div className="account-menu-profile">
+                  <span className="profile-avatar">{firstName.slice(0, 1).toUpperCase()}</span>
+                  <div><strong>{firstName}</strong><small>{session.user.email}</small></div>
+                </div>
+                <div className="account-menu-links">
+                  <button type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}><span>◎</span><span><strong>Account profile</strong><small>Personal account information</small></span></button>
+                  <button type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}><span>⚙</span><span><strong>Settings</strong><small>Workspace preferences</small></span></button>
+                  <button type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}><span>♧</span><span><strong>Notifications</strong><small>Alerts and updates</small></span></button>
+                  <button type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}><span>◇</span><span><strong>Security & privacy</strong><small>Protect your account</small></span></button>
+                  <button type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}><span>?</span><span><strong>Help & support</strong><small>Get help with EDGE</small></span></button>
+                  <button type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}><span>✦</span><span><strong>About YEMZY EDGE</strong><small>Product information</small></span></button>
+                </div>
+                <button className="switch-account-button" type="button" onClick={onLogout}>⇄ <span>Switch account</span></button>
+                <button className="menu-logout-button" type="button" onClick={onLogout}>↗ <span>Log out</span></button>
+              </div>}
+            </div>
+          </div>
         </header>
 
         {active === "Home" ? (
@@ -127,7 +189,7 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
             <div className="home-heading">
               <div>
                 <span className="section-kicker">YOUR EDGE STARTS HERE</span>
-                <h1>Welcome back, {firstName}.</h1>
+                <h1>{greeting}, {firstName}.</h1>
                 <p>A clear space to plan, learn and trade with intention.</p>
               </div>
               <div className="date-chip"><span className="date-dot" /> Your workspace</div>
@@ -136,18 +198,32 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
             <section className="welcome-card">
               <div className="welcome-copy">
                 <span className="welcome-label">CLARITY. CONTROL. CONSISTENCY.</span>
-                <h2>Trade with<br /><em>intention.</em></h2>
-                <p>Your process matters more than any single trade. Start with a plan and build from there.</p>
+                <h2>{greeting},<br /><em>{firstName}.</em></h2>
+                <p>Every session is a fresh opportunity to think clearly, stay disciplined and keep growing.</p>
+                <span className="welcome-signoff">YOUR JOURNEY. YOUR EDGE.</span>
               </div>
-              <div className="welcome-art" aria-hidden="true">
-                <div className="art-ring ring-a" /><div className="art-ring ring-b" />
-                <div className="art-core"><span>Y</span></div>
-                <i className="art-point point-a" /><i className="art-point point-b" /><i className="art-point point-c" />
+              <div className="welcome-visual" aria-label={inspiration.alt}>
+                <img src={inspiration.image} alt="" />
+                <div className="welcome-inspiration">
+                  <span className="inspiration-index">DAILY INSPIRATION · {String(inspirationIndex + 1).padStart(2, "0")} / 15</span>
+                  <strong>{inspiration.title}</strong>
+                  <p>{inspiration.meaning}</p>
+                </div>
               </div>
-              <div className="welcome-foot"><span>YEMZY EDGE</span><span>TRADE SMARTER. GROW BETTER.</span></div>
+            </section>
+
+            <section className="dashboard-stats" aria-label="Trading summary">
+              <article className="dashboard-stat"><span>NET PROFIT / LOSS</span><strong>—</strong><small>Awaiting recorded trades</small></article>
+              <article className="dashboard-stat"><span>WIN RATE</span><strong>—</strong><small>Available after closed trades</small></article>
+              <article className="dashboard-stat"><span>RECORDED TRADES</span><strong>0</strong><small>No trades recorded yet</small></article>
             </section>
 
             <PerformanceChart />
+
+            <section className="market-overview-panel">
+              <div className="activity-heading"><div><span className="section-kicker">MARKET OVERVIEW</span><h2>Your watchlist</h2></div><span className="quiet-pill">No markets added</span></div>
+              <div className="market-empty"><span className="market-empty-icon">⌁</span><div><strong>Your selected markets will appear here.</strong><p>Add instruments to build a focused watchlist. Live prices will only appear when a real market-data connection is available.</p></div></div>
+            </section>
 
             <div className="home-section-title">
               <div><span className="section-kicker">YOUR WORKSPACE</span><h2>Pick up where you left off</h2></div>
