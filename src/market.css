@@ -347,3 +347,36 @@
   .market-chart-canvas .market-lightweight-chart { min-height:0; }
   .market-chart-workspace.is-expanded:not(:fullscreen) .market-lightweight-chart { min-height:0; }
 }
+
+
+/* Provider-backed chart state: never render fabricated candles. */
+.market-chart-data-empty {
+  min-height:330px;
+  width:100%;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+  padding:28px;
+  border:1px dashed #dbe4ec;
+  border-radius:10px;
+  background:linear-gradient(180deg,#fbfcfd,#fff);
+  text-align:center;
+}
+.market-chart-data-empty strong { color:#30465d; font-size:13px; }
+.market-chart-data-empty p { max-width:420px; margin:0; color:#7b8998; font-size:11px; line-height:1.6; }
+.market-chart-data-empty small { color:#9aa6b2; font-size:9px; }
+.market-data-state.is-connected { color:#08764f; }
+.market-data-state.is-connected i { background:#0f9d75; }
+.market-data-state.is-error { color:#ad4752; }
+.market-data-state.is-error i { background:#d34b5a; }
+.market-positive { color:#08764f !important; }
+.market-negative { color:#bd293b !important; }
+.market-chart-quote-strip strong { font-variant-numeric:tabular-nums; }
+@media (max-width:760px) {
+  .market-chart-data-empty { min-height:260px; padding:20px; }
+}
+@media (hover:none) and (pointer:coarse) and (orientation:landscape) {
+  .market-chart-data-empty { min-height:180px; }
+}
