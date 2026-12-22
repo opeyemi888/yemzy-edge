@@ -64,7 +64,7 @@ function ComingSoon({ section, onHome }: { section: Section; onHome: () => void 
 
 type JournalPageKey = "overview" | "add" | "calendar" | "history" | "reviews" | "integrations";
 
-type EdgeRoute = { section: Section; journalPage: JournalPageKey };
+type EdgeRoute = { active: Section; journalPage: JournalPageKey };
 
 function routeFromPath(pathname: string): EdgeRoute {
   const basePath = import.meta.env.BASE_URL.endsWith("/")
