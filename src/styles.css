@@ -485,3 +485,16 @@ button { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .edge-side-drawer, .edge-drawer-backdrop { animation:none; }
 }
+
+/* Keep the shared EDGE animated mark correctly sized inside the drawer header. */
+.edge-drawer-brand .brand {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  flex:0 0 36px;
+  width:36px;
+  min-width:36px;
+  color:#fff;
+}
+.edge-drawer-brand .edge-mark { width:36px; height:36px; }
+.edge-drawer-brand .brand-word { display:none; }
