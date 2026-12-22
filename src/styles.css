@@ -751,5 +751,5 @@ button { cursor: pointer; }
 
 
 .trade-history-status.is-draft { background: #fff4d6; color: #946200; }
-.trade-form-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.trade-form-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; position: sticky; bottom: 8px; z-index: 5; padding: 12px; border: 1px solid #e2e8f0; border-radius: 14px; background: rgba(255,255,255,.96); box-shadow: 0 8px 28px rgba(26,35,70,.10); }
 @media (max-width: 640px) { .trade-form-actions > button { flex: 1 1 100%; } }
