@@ -426,12 +426,14 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
                 {page === "watchlist" && <button type="button" onClick={() => setShowNewList((value) => !value)}>+ New watchlist</button>}
               </div>
               {page === "watchlist" && (
+                <>
                 <div className="market-watchlist-controls">
                   <label>Watchlist <select value={watchlists.active} onChange={(event) => setWatchlists((current) => ({ ...current, active: event.target.value }))}>{Object.keys(watchlists.lists).map((name) => <option key={name}>{name}</option>)}</select><span className="market-watchlist-count">{activeList.length} instruments</span></label>
                   {Object.keys(watchlists.lists).length > 1 && <button type="button" className="market-delete-list" onClick={deleteActiveWatchlist}>Delete this list</button>}
                   {showNewList && <form onSubmit={(event) => { event.preventDefault(); createWatchlist(); }}><input value={newListName} onChange={(event) => setNewListName(event.target.value)} placeholder="Name your watchlist" maxLength={32} /><button type="submit" disabled={!newListName.trim()}>Create list</button></form>}
                 </div>
                 <p className="market-directory-footnote">Watchlists are saved on this device for now. Account-wide sync can be added with the future backend connection.</p>
+                </>
               )}
               <div className="market-directory-tools">
                 <label className="market-search-box"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search symbols, instruments or markets…" /></label>
