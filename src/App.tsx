@@ -74,10 +74,17 @@ function PerformanceChart() {
         <span className="performance-period-label">EQUITY OVERVIEW</span>
       </div>
       <div className="performance-summary">
-        <div>
-          <span className="performance-metric-label">Net performance</span>
-          <strong>—</strong>
-          <span className="performance-helper">Waiting for your first recorded trades</span>
+        <div className="performance-metrics">
+          <div className="performance-metric">
+            <span className="performance-metric-label">Net profit / loss</span>
+            <strong>—</strong>
+            <span className="performance-helper">Waiting for closed trades</span>
+          </div>
+          <div className="performance-metric">
+            <span className="performance-metric-label">Percentage return</span>
+            <strong>—</strong>
+            <span className="performance-helper">Based on recorded account results</span>
+          </div>
         </div>
         <div className="performance-range" aria-label="Performance time range">
           {ranges.map((item) => (
