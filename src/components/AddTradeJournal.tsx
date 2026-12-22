@@ -221,7 +221,10 @@ function AddTradeJournal({ onBack }: { onBack: () => void }) {
         followed_plan: value("followedPlan") || null,
         made_mistake: value("madeMistake") === "Yes" ? true : value("madeMistake") === "No" ? false : null,
         discipline_notes: [value("disciplineNotes"), value("mistakeDetails")].filter(Boolean).join("\n\n") || null,
-        outcome_notes: [value("outcomeNotes"), value("whatWentWell"), value("lesson"), value("nextTime")].filter(Boolean).join("\n\n") || null
+        outcome_notes: value("outcomeNotes") || null,
+        what_went_well: value("whatWentWell") || null,
+        lesson: value("lesson") || null,
+        next_time: value("nextTime") || null
       }).select("id").single();
       if (error) throw error;
       createdTradeId = trade.id;
