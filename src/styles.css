@@ -1035,3 +1035,6 @@ button { cursor: pointer; }
  .edge-calendar-day { min-height:80px; padding:7px 4px; }
  .edge-calendar-day.is-today .edge-calendar-day-number { width:23px; height:23px; }
 }
+
+.trade-upload-field > label { display:block; margin:0 0 6px; color:#303149; font-size:10px; font-weight:700; cursor:pointer; }
+.trade-upload-field > label em { margin-left:5px; color:#9293a5; font-size:8px; font-style:normal; font-weight:500; }
