@@ -34,6 +34,57 @@ function ComingSoon({ section, onHome }: { section: Section; onHome: () => void 
   );
 }
 
+function PerformanceChart() {
+  const ranges = ["1D", "1W", "1M", "3M", "6M", "1Y", "ALL"];
+  const [range, setRange] = useState("1M");
+
+  return (
+    <section className="performance-panel" aria-labelledby="performance-title">
+      <div className="performance-heading">
+        <div>
+          <span className="section-kicker">YOUR PERFORMANCE</span>
+          <h2 id="performance-title">Trading performance</h2>
+          <p>Your progress, measured over time.</p>
+        </div>
+        <span className="performance-period-label">EQUITY OVERVIEW</span>
+      </div>
+      <div className="performance-summary">
+        <div>
+          <span className="performance-metric-label">Net performance</span>
+          <strong>—</strong>
+          <span className="performance-helper">Waiting for your first recorded trades</span>
+        </div>
+        <div className="performance-range" aria-label="Performance time range">
+          {ranges.map((item) => (
+            <button key={item} type="button" className={range === item ? "active" : ""} aria-pressed={range === item} onClick={() => setRange(item)}>
+              {item}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="performance-chart" role="img" aria-label={`Empty trading performance chart for the selected ${range} period. No trading data has been recorded yet.`}>
+        <svg className="chart-grid" viewBox="0 0 900 210" preserveAspectRatio="none" aria-hidden="true">
+          <line x1="0" y1="25" x2="900" y2="25" />
+          <line x1="0" y1="78" x2="900" y2="78" />
+          <line x1="0" y1="131" x2="900" y2="131" />
+          <line x1="0" y1="184" x2="900" y2="184" />
+          <line className="chart-baseline" x1="0" y1="209" x2="900" y2="209" />
+        </svg>
+        <div className="chart-empty-state">
+          <span className="chart-empty-icon">↗</span>
+          <strong>Your performance chart will grow here.</strong>
+          <p>Record trades in your journal to see your real equity curve and progress.</p>
+          <span className="chart-selected-range">{range} · No data yet</span>
+        </div>
+      </div>
+      <div className="performance-chart-footer">
+        <span><i className="chart-legend-dot" /> Account performance</span>
+        <span>Real records only</span>
+      </div>
+    </section>
+  );
+}
+
 function Dashboard({ session, onLogout }: { session: Session; onLogout: () => void }) {
   const [active, setActive] = useState<Section>("Home");
   const metadataName = session.user.user_metadata?.full_name;
@@ -95,6 +146,8 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
               </div>
               <div className="welcome-foot"><span>YEMZY EDGE</span><span>TRADE SMARTER. GROW BETTER.</span></div>
             </section>
+
+            <PerformanceChart />
 
             <div className="home-section-title">
               <div><span className="section-kicker">YOUR WORKSPACE</span><h2>Pick up where you left off</h2></div>
