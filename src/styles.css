@@ -1038,3 +1038,5 @@ button { cursor: pointer; }
 
 .trade-upload-field > label { display:block; margin:0 0 6px; color:#303149; font-size:10px; font-weight:700; cursor:pointer; }
 .trade-upload-field > label em { margin-left:5px; color:#9293a5; font-size:8px; font-style:normal; font-weight:500; }
+
+.edge-calendar-legend i.is-mixed { background:#b7791f; }
