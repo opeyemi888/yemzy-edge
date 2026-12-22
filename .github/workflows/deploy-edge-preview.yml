@@ -59,6 +59,30 @@ jobs:
           cp -a dev-src/dist/. site/dev/
           touch site/.nojekyll
 
+      - name: Add GitHub Pages single-page-app route fallback
+        run: |
+          cat > site/404.html <<'EOF'
+          <!doctype html>
+          <html lang="en">
+            <head><meta charset="utf-8"><title>YEMZY EDGE</title></head>
+            <body>
+              <p>Opening your YEMZY EDGE workspace…</p>
+              <script>
+                (function () {
+                  var prefix = "/yemzy-edge/";
+                  var path = window.location.pathname;
+                  var isDevelopment = path.indexOf(prefix + "dev/") === 0;
+                  var appBase = isDevelopment ? prefix + "dev/" : prefix;
+                  var relative = path.slice(appBase.length);
+                  var route = "/" + relative.split("/").filter(Boolean).join("/");
+                  var destination = appBase + "?__edge_route=" + encodeURIComponent(route) + window.location.search + window.location.hash;
+                  window.location.replace(destination);
+                })();
+              </script>
+            </body>
+          </html>
+          EOF
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
