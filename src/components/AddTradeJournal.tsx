@@ -158,6 +158,19 @@ function AddTradeJournal({ onBack }: { onBack: () => void }) {
       const plannedPercent = numeric(value("plannedRiskPercent")) ?? calculations.plannedPercent;
       const actualPercent = numeric(value("actualRiskPercent")) ?? calculations.actualPercent;
       const overrideRR = numeric(value("riskRewardOverride"));
+      const exitsForSave: ExitRow[] = partialExits.filter(row => row.price && row.quantity);
+      if (isClosed && exitsForSave.length === 0 && value("exitPrice") && value("positionSize")) {
+        exitsForSave.push({ price: value("exitPrice"), quantity: value("positionSize"), exitedAt: value("closedAt"), gross: value("grossResult"), fees: value("fees") || "0", net: value("netResult") });
+      }
+      const allExitNetValues = exitsForSave.map(row => numeric(row.net));
+      const aggregatedNet = allExitNetValues.length && allExitNetValues.every(item => item !== null)
+        ? allExitNetValues.reduce<number>((total, item) => total + (item as number), 0) : null;
+      const allExitGrossValues = exitsForSave.map(row => numeric(row.gross));
+      const aggregatedGross = allExitGrossValues.length && allExitGrossValues.every(item => item !== null)
+        ? allExitGrossValues.reduce<number>((total, item) => total + (item as number), 0) : null;
+      const aggregatedFees = exitsForSave.length ? exitsForSave.reduce((total, row) => total + Number(row.fees || 0), 0) : null;
+      const exitQuantity = exitsForSave.reduce((total, row) => total + Number(row.quantity || 0), 0);
+      const weightedExit = exitQuantity > 0 ? exitsForSave.reduce((total, row) => total + Number(row.price) * Number(row.quantity), 0) / exitQuantity : null;
       const { data: trade, error } = await supabase.from("trading_journal_trades").insert({
         user_id: userId,
         account_name: value("account"),
@@ -194,11 +207,11 @@ function AddTradeJournal({ onBack }: { onBack: () => void }) {
         planned_risk_reward: numeric(value("plannedRR")),
         calculated_risk_reward: calculations.rr,
         risk_reward_override: overrideRR,
-        gross_result: numeric(value("grossResult")),
-        net_result: numeric(value("netResult")),
+        gross_result: numeric(value("grossResult")) ?? aggregatedGross,
+        net_result: numeric(value("netResult")) ?? aggregatedNet,
         result_currency: value("resultCurrency") || value("accountCurrency") || null,
-        fees_total: numeric(value("fees")),
-        average_exit_price: numeric(value("exitPrice")),
+        fees_total: numeric(value("fees")) ?? aggregatedFees,
+        average_exit_price: numeric(value("exitPrice")) ?? weightedExit,
         exit_reason: value("exitReason") || null,
         execution_quality: value("execution") || null,
         management_behaviour: [value("managementBehaviour"), value("managementNotes")].filter(Boolean).join(" — ") || null,
@@ -224,12 +237,8 @@ function AddTradeJournal({ onBack }: { onBack: () => void }) {
         if (entryError) throw entryError;
       }
 
-      const exits: ExitRow[] = partialExits.filter(row => row.price && row.quantity);
-      if (isClosed && exits.length === 0 && value("exitPrice") && value("positionSize")) {
-        exits.push({ price: value("exitPrice"), quantity: value("positionSize"), exitedAt: value("closedAt"), gross: value("grossResult"), fees: value("fees") || "0", net: value("netResult") });
-      }
-      if (exits.length) {
-        const { error: exitError } = await supabase.from("trading_journal_exits").insert(exits.map(row => ({
+      if (exitsForSave.length) {
+        const { error: exitError } = await supabase.from("trading_journal_exits").insert(exitsForSave.map(row => ({
           trade_id: trade.id, user_id: userId, exited_at: dateValue(row.exitedAt || value("closedAt") || value("openedAt")),
           price: Number(row.price), quantity: Number(row.quantity), gross_result: numeric(row.gross),
           fees: Number(row.fees || 0), net_result: numeric(row.net)
