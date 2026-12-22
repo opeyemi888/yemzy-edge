@@ -229,7 +229,7 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, wa
   const [dataMessage, setDataMessage] = useState("Loading verified market data…");
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [dataSource, setDataSource] = useState("Waiting for provider response");
-  const timeframes = ["1m", "5m", "15m", "30m", "1H", "4H", "1D", "1W", "1M"];
+  const timeframes = instrument.category === "Forex" ? ["1m", "5m", "15m", "30m", "1H", "4H", "1D"] : ["1m", "5m", "15m", "30m", "1H", "4H", "1D", "1W", "1M"];
   const availableIndicators = ["SMA", "EMA", "Bollinger Bands"];
 
   useEffect(() => {
@@ -358,7 +358,7 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, wa
         <div><small>CHANGE</small><strong className={quote?.percentChange === null || quote?.percentChange === undefined ? "" : quote.percentChange >= 0 ? "market-positive" : "market-negative"}>{quote?.percentChange === null || quote?.percentChange === undefined ? "—" : (quote.percentChange > 0 ? "+" : "") + quote.percentChange.toFixed(2) + "%"}</strong></div>
         <div><small>DAY HIGH</small><strong>{quote?.high === null || quote?.high === undefined ? "—" : quote.high.toLocaleString(undefined, { maximumFractionDigits: 8 })}</strong></div>
         <div><small>DAY LOW</small><strong>{quote?.low === null || quote?.low === undefined ? "—" : quote.low.toLocaleString(undefined, { maximumFractionDigits: 8 })}</strong></div>
-        <div><small>{quote?.provider === "BiQuote" ? "BID / ASK" : "VOLUME"}</small><strong>{quote?.provider === "BiQuote" ? (quote.bid == null || quote.ask == null ? "—" : quote.bid.toFixed(5) + " / " + quote.ask.toFixed(5)) : quote?.volume === null || quote?.volume === undefined ? "—" : quote.volume.toLocaleString()}</strong></div>
+        <div><small>{quote?.provider === "BiQuote" ? "BID / ASK" : "VOLUME"}</small><strong>{quote?.provider === "BiQuote" ? (quote.bid == null || quote.ask == null ? "—" : quote.bid.toLocaleString(undefined, { maximumFractionDigits: 8 }) + " / " + quote.ask.toLocaleString(undefined, { maximumFractionDigits: 8 })) : quote?.volume === null || quote?.volume === undefined ? "—" : quote.volume.toLocaleString()}</strong></div>
       </div>
       <div className="market-chart-controls">
         <div className="market-timeframes" aria-label="Chart timeframe">{timeframes.map((item) => <button key={item} type="button" className={timeframe === item ? "active" : ""} aria-pressed={timeframe === item} onClick={() => setTimeframe(item)}>{item}</button>)}</div>
