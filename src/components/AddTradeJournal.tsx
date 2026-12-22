@@ -131,10 +131,21 @@ function AddTradeJournal({ onBack, tradeId }: { onBack: () => void; tradeId?: st
         fees: String(row.fees ?? 0), net: row.net_result == null ? "" : String(row.net_result)
       }));
       const loadedMistakes = (mistakeResult.data || []).map(row => row.mistake_type);
+      const screenshotRows = screenshotResult.data || [];
+      const signedScreenshots = await Promise.all(screenshotRows.map(async row => {
+        const { data: signed, error: signedError } = await supabase.storage.from("edge-trade-journal").createSignedUrl(row.storage_path, 60 * 60);
+        if (signedError || !signed?.signedUrl) return null;
+        return { id: row.id, role: row.timeframe_role, filename: row.original_filename, url: signed.signedUrl };
+      }));
+      if (!active) return;
+      if (signedScreenshots.some(item => item === null)) setSaveError("Some saved screenshots could not be opened securely. Please try again.");
+      setSavedScreenshots(signedScreenshots.filter((item): item is SavedScreenshot => item !== null));
+      const loadedAnswers = { status: "Open", accountCurrency: "USD", ...restored };
       setExtraEntries(loadedExtraEntries);
       setPartialExits(loadedPartialExits);
       setMistakeTypes(loadedMistakes);
-      setAnswers(current => ({ ...current, ...restored }));
+      setAnswers(loadedAnswers);
+      setBaselineSnapshot(JSON.stringify({ answers: loadedAnswers, mistakeTypes: loadedMistakes, extraEntries: loadedExtraEntries, partialExits: loadedPartialExits, screenshotFiles: [] }));
       setRecordId(tradeId);
       setEditingLoaded(true);
     })();
@@ -203,7 +214,13 @@ function AddTradeJournal({ onBack, tradeId }: { onBack: () => void; tradeId?: st
         reader.onload = () => { if (typeof reader.result === "string") setScreenshots(current => ({ ...current, [key]: { file, preview: reader.result as string } })); };
         reader.readAsDataURL(file);
       }} />
-      {savedScreenshots.filter(item => item.role === key).map(item => <div className="trade-screenshot-preview is-saved" key={item.id}>\n        <a className="trade-screenshot-image-link" href={item.url} target="_blank" rel="noopener noreferrer" aria-label={"Open saved " + label}>\n          <img src={item.url} alt={label + " saved screenshot"} />\n        </a>\n        <div><strong>Saved screenshot</strong><small>{item.filename}</small><small>Tap the image to view full size.</small></div>\n      </div>)}\n      {screenshots[key] && <div className="trade-screenshot-preview">
+      {savedScreenshots.filter(item => item.role === key).map(item => <div className="trade-screenshot-preview is-saved" key={item.id}>
+        <a className="trade-screenshot-image-link" href={item.url} target="_blank" rel="noopener noreferrer" aria-label={"Open saved " + label}>
+          <img src={item.url} alt={label + " saved screenshot"} />
+        </a>
+        <div><strong>Saved screenshot</strong><small>{item.filename}</small><small>Tap the image to view full size.</small></div>
+      </div>)}
+      {screenshots[key] && <div className="trade-screenshot-preview">
         <img src={screenshots[key].preview} alt={label + " preview"} />
         <div><strong>Screenshot selected</strong><small>{screenshots[key].file.name}</small></div>
         <button type="button" onClick={() => setScreenshots(current => { const next = { ...current }; delete next[key]; return next; })}>Remove</button>
@@ -371,7 +388,16 @@ function AddTradeJournal({ onBack, tradeId }: { onBack: () => void; tradeId?: st
         }
       }
 
-      const refreshedScreenshotResult = await supabase.from("trading_journal_screenshots").select("id,timeframe_role,storage_path,original_filename").eq("trade_id", trade.id).order("created_at", { ascending: true });\n      if (!refreshedScreenshotResult.error) {\n        const refreshed = await Promise.all((refreshedScreenshotResult.data || []).map(async row => {\n          const { data: signed } = await supabase.storage.from("edge-trade-journal").createSignedUrl(row.storage_path, 60 * 60);\n          return signed?.signedUrl ? { id: row.id, role: row.timeframe_role, filename: row.original_filename, url: signed.signedUrl } : null;\n        }));\n        setSavedScreenshots(refreshed.filter((item): item is SavedScreenshot => item !== null));\n      }\n      setScreenshots({});\n      setBaselineSnapshot(JSON.stringify({ answers, mistakeTypes, extraEntries, partialExits, screenshotFiles: [] }));\n      setSaveNotice((asDraft ? "Draft saved successfully. You can continue editing it anytime from Trade History." : "Trade saved successfully to your Trading Journal.")
+      const refreshedScreenshotResult = await supabase.from("trading_journal_screenshots").select("id,timeframe_role,storage_path,original_filename").eq("trade_id", trade.id);
+      if (!refreshedScreenshotResult.error) {
+        const refreshed = await Promise.all((refreshedScreenshotResult.data || []).map(async row => {
+          const { data: signed } = await supabase.storage.from("edge-trade-journal").createSignedUrl(row.storage_path, 60 * 60);
+          return signed?.signedUrl ? { id: row.id, role: row.timeframe_role, filename: row.original_filename, url: signed.signedUrl } : null;
+        }));
+        setSavedScreenshots(refreshed.filter((item): item is SavedScreenshot => item !== null));
+      }
+      setScreenshots({});
+      setBaselineSnapshot(JSON.stringify({ answers, mistakeTypes, extraEntries, partialExits, screenshotFiles: [] }));\n      setSaveNotice((asDraft ? "Draft saved successfully. You can continue editing it anytime from Trade History." : "Trade saved successfully to your Trading Journal.")
         + (uploadWarnings.length ? " Some screenshots could not be attached: " + uploadWarnings.join(", ") + "." : ""));
     } catch (error) {
       if (createdTradeId && !updatingExisting) {
