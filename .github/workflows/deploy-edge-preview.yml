@@ -75,7 +75,8 @@ jobs:
                   var appBase = isDevelopment ? prefix + "dev/" : prefix;
                   var relative = path.slice(appBase.length);
                   var route = "/" + relative.split("/").filter(Boolean).join("/");
-                  var extraQuery = window.location.search ? "&" + window.location.search.slice(1) : "";\n                  var destination = appBase + "?__edge_route=" + encodeURIComponent(route) + extraQuery + window.location.hash;
+                  var extraQuery = window.location.search ? "&" + window.location.search.slice(1) : "";
+                  var destination = appBase + "?__edge_route=" + encodeURIComponent(route) + extraQuery + window.location.hash;
                   window.location.replace(destination);
                 })();
               </script>
