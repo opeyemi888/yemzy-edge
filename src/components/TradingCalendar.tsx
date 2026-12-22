@@ -141,7 +141,7 @@ export default function TradingCalendar({ onAdd, onEdit }: { onAdd: () => void; 
       <div className="edge-calendar-stat"><span>Open positions</span><strong>{loading || openCount === null ? "—" : openCount}</strong><small>Currently open</small></div>
     </div>
 
-    <section className="edge-calendar-panel">
+    <section className="edge-calendar-panel edge-calendar-main-panel">
       <div className="edge-calendar-month-head"><div><span className="section-kicker">MONTHLY PERFORMANCE</span><h3>{monthLabel}</h3></div>
         <div className="edge-calendar-month-actions">
           <button type="button" aria-label="Previous month" onClick={() => moveMonth(-1)}>‹</button>
