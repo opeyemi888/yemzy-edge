@@ -168,6 +168,24 @@ type MarketQuote = {
   provider?: string; dataType?: string; bid?: number | null; ask?: number | null; spread?: number | null;
   marketState?: string; stale?: boolean; quoteAgeSeconds?: number | null; upstreamSource?: string | null;
 };
+
+function mergeBiQuoteTickIntoBars(current: MarketBar[], tick: Record<string, unknown>, candleSeconds: number): MarketBar[] {
+  if (!current.length || tick.stale === true) return current;
+  const rawTimestamp = tick.timestamp;
+  const timestampMs = typeof rawTimestamp === "string" ? Date.parse(rawTimestamp)
+    : typeof rawTimestamp === "number" ? (rawTimestamp > 1e12 ? rawTimestamp : rawTimestamp * 1000) : Number.NaN;
+  const mid = Number(tick.mid);
+  if (!Number.isFinite(timestampMs) || !Number.isFinite(mid) || mid <= 0) return current;
+  const tickSeconds = Math.floor(timestampMs / 1000);
+  const bucketTime = Math.floor(tickSeconds / candleSeconds) * candleSeconds as UTCTimestamp;
+  const latest = current[current.length - 1];
+  if (bucketTime < latest.time) return current;
+  if (bucketTime === latest.time) {
+    const updated = { ...latest, high: Math.max(latest.high, mid), low: Math.min(latest.low, mid), close: mid };
+    return [...current.slice(0, -1), updated];
+  }
+  return [...current, { time: bucketTime, open: mid, high: mid, low: mid, close: mid }].slice(-500);
+}
 function ChartCanvas({ bars, chartType, indicators }: { bars: MarketBar[]; chartType: string; indicators: string[] }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<any>(null);
@@ -184,7 +202,7 @@ function ChartCanvas({ bars, chartType, indicators }: { bars: MarketBar[]; chart
       layout: { background: { type: ColorType.Solid, color: "#ffffff" }, textColor: "#8190a0", fontFamily: "Inter, Arial, sans-serif", fontSize: 11 },
       grid: { vertLines: { color: "#f0f3f6" }, horzLines: { color: "#edf1f4" } },
       rightPriceScale: { borderColor: "#e7edf2", scaleMargins: { top: 0.12, bottom: 0.12 } },
-      timeScale: { borderColor: "#e7edf2", timeVisible: true, secondsVisible: false, rightOffset: 5 },
+      timeScale: { borderColor: "#e7edf2", timeVisible: true, secondsVisible: false, rightOffset: 8, barSpacing: 8, minBarSpacing: 3 },
       crosshair: { mode: CrosshairMode.Normal, vertLine: { color: "#9aabbc", style: 2 }, horzLine: { color: "#9aabbc", style: 2 } },
       handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
       handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
@@ -263,7 +281,13 @@ function ChartCanvas({ bars, chartType, indicators }: { bars: MarketBar[]; chart
         overlay.series.setData(bands.map((item: any) => ({ time: item.time, value: overlay.kind === "BOLL_UPPER" ? item.upper : item.lower })));
       }
     }
-    if (!previous.length) chartRef.current?.timeScale().fitContent();
+    if (!previous.length) {
+      const visibleBars = Math.min(90, bars.length);
+      chartRef.current?.timeScale().setVisibleLogicalRange({
+        from: Math.max(0, bars.length - visibleBars),
+        to: bars.length + 8,
+      });
+    }
     previousBarsRef.current = bars;
   }, [bars, chartType, indicators]);
 
@@ -278,6 +302,7 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, wa
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [dataSource, setDataSource] = useState("Waiting for provider response");
   const [retryKey, setRetryKey] = useState(0);
+  const latestTickRef = useRef<Record<string, unknown> | null>(null);
   const timeframes = instrument.category === "Forex" ? ["1m", "5m", "15m", "30m", "1H", "4H", "1D"] : ["1m", "5m", "15m", "30m", "1H", "4H", "1D", "1W", "1M"];
   const availableIndicators = ["SMA", "EMA", "Bollinger Bands"];
 
@@ -299,7 +324,7 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, wa
       }
       const endpoint = new URL("https://biquote.io/api/" + instrument.symbol + "/ohlc");
       endpoint.searchParams.set("interval", providerInterval);
-      endpoint.searchParams.set("limit", "200");
+      endpoint.searchParams.set("limit", "300");
       let lastError: unknown;
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
@@ -380,6 +405,11 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, wa
       })).filter((bar: MarketBar) => Number.isFinite(bar.time) && Number.isFinite(bar.open) && Number.isFinite(bar.high) && Number.isFinite(bar.low) && Number.isFinite(bar.close))
         .sort((a: MarketBar, b: MarketBar) => a.time - b.time);
       setBars(nextBars);
+      const bufferedTick = latestTickRef.current;
+      if (bufferedTick && bufferedTick.symbol === instrument.symbol) {
+        const secondsByTimeframe: Record<string, number> = { "1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1H": 3600, "4H": 14400, "1D": 86400 };
+        setBars((current) => mergeBiQuoteTickIntoBars(current, bufferedTick, secondsByTimeframe[timeframe] || 3600));
+      }
       setDataStatus(nextBars.length ? "connected" : "error");
       setDataMessage(nextBars.length ? (historyData.note || "Verified historical candles received from " + (historyData.source || "the provider") + ".") : "The provider returned no usable candles for this instrument.");
       setDataSource(historyData.source || "Market data provider");
@@ -418,6 +448,7 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, wa
     if (instrument.category !== "Forex") return;
     let active = true;
     latestTickTimeRef.current = 0;
+    latestTickRef.current = null;
     const intervalSeconds: Record<string, number> = { "1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1H": 3600, "4H": 14400, "1D": 86400 };
     const providerInterval = timeframe.toLowerCase();
     const candleSeconds = intervalSeconds[timeframe] || 3600;
@@ -429,9 +460,12 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, wa
 
     const receiveTick = (tick: Record<string, unknown>) => {
       if (!active || tick.symbol !== instrument.symbol) return;
-      const timestamp = typeof tick.timestamp === "string" ? Date.parse(tick.timestamp) : Number.NaN;
-      const tickSeconds = Number.isFinite(timestamp) ? Math.floor(timestamp / 1000) : Math.floor(Date.now() / 1000);
+      const timestamp = typeof tick.timestamp === "string" ? Date.parse(tick.timestamp)
+        : typeof tick.timestamp === "number" ? (tick.timestamp > 1e12 ? tick.timestamp : tick.timestamp * 1000) : Number.NaN;
+      if (!Number.isFinite(timestamp)) return;
+      const tickSeconds = Math.floor(timestamp / 1000);
       if (tickSeconds < latestTickTimeRef.current) return;
+      latestTickRef.current = tick;
       latestTickTimeRef.current = Math.max(latestTickTimeRef.current, tickSeconds);
       const mid = Number(tick.mid), bid = Number(tick.bid), ask = Number(tick.ask);
       if (!Number.isFinite(mid) || mid <= 0) return;
@@ -452,17 +486,7 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, wa
         marketState, stale: tick.stale === true, quoteAgeSeconds: age,
         upstreamSource: typeof tick.source === "string" ? tick.source : null,
       }));
-      const bucketTime = Math.floor(tickSeconds / candleSeconds) * candleSeconds as UTCTimestamp;
-      setBars((current) => {
-        if (!current.length) return current;
-        const latest = current[current.length - 1];
-        if (bucketTime < latest.time) return current;
-        if (bucketTime === latest.time) {
-          const updated = { ...latest, high: Math.max(latest.high, mid), low: Math.min(latest.low, mid), close: mid };
-          return [...current.slice(0, -1), updated];
-        }
-        return [...current, { time: bucketTime, open: mid, high: mid, low: mid, close: mid }];
-      });
+      setBars((current) => mergeBiQuoteTickIntoBars(current, tick, candleSeconds));
       setDataStatus("connected");
       setDataSource("BiQuote · Live stream");
       setDataMessage(tick.stale === true
