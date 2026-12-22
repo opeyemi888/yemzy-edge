@@ -193,6 +193,8 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument }: 
           {instruments.map((item) => <option key={item.symbol} value={item.symbol}>{formatSymbol(item.symbol)} · {item.category}</option>)}
         </select>
       </div>
+        </div>
+      </div>
     </section>
   );
 }
@@ -292,9 +294,15 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
         <div><span className="section-kicker">YEMZY EDGE / MARKET</span><h1>Market</h1><p>Discover instruments, follow your watchlists and explore the markets.</p></div>
         <div className="market-connection-pill"><i /> Market data not connected</div>
       </div>
-      <nav className="market-section-nav" aria-label="Market navigation">
-        {sections.map((item) => <button key={item.key} type="button" className={activePage === item.key ? "active" : ""} onClick={() => goTo(item.key)}>{item.label}</button>)}
-      </nav>
+      <div className="market-layout">
+        <nav className="market-section-nav" aria-label="Market navigation">
+          <span className="market-nav-caption">MARKET WORKSPACE</span>
+          {sections.map((item) => <button key={item.key} type="button" className={activePage === item.key ? "active" : ""} onClick={() => goTo(item.key)}>
+            <span className="market-nav-icon" aria-hidden="true">{({overview:"⌂",watchlist:"☆",instruments:"▦",charts:"⌁",analysis:"⌖",events:"◷"})[item.key]}</span>{item.label}
+          </button>)}
+          <div className="market-nav-note"><strong>Market data</strong><span>Not connected yet</span><small>Prices and live candles will appear after a licensed provider is connected.</small></div>
+        </nav>
+        <div className="market-content">
 
       {(page === "overview" || page === "instruments" || page === "watchlist") && (
         <>
