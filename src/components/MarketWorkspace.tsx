@@ -296,7 +296,7 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
         <nav className="market-section-nav" aria-label="Market navigation">
           <span className="market-nav-caption">MARKET WORKSPACE</span>
           {sections.map((item) => <button key={item.key} type="button" className={activePage === item.key ? "active" : ""} onClick={() => goTo(item.key)}>
-            <span className="market-nav-icon" aria-hidden="true">{({overview:"⌂",watchlist:"☆",instruments:"▦",charts:"⌁",analysis:"⌖",events:"◷"})[item.key]}</span>{item.label}
+            <span className="market-nav-icon" aria-hidden="true">{({overview:"⌂",watchlist:"☆",instruments:"▦",charts:"⌁",analysis:"⌖",events:"◷"} as Record<MarketPage, string>)[item.key]}</span>{item.label}
           </button>)}
           <div className="market-nav-note"><strong>Market data</strong><span>Not connected yet</span><small>Prices and live candles will appear after a licensed provider is connected.</small></div>
         </nav>
