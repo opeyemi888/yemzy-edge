@@ -753,3 +753,8 @@ button { cursor: pointer; }
 .trade-history-status.is-draft { background: #fff4d6; color: #946200; }
 .trade-form-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; position: sticky; bottom: 8px; z-index: 5; padding: 12px; border: 1px solid #e2e8f0; border-radius: 14px; background: rgba(255,255,255,.96); box-shadow: 0 8px 28px rgba(26,35,70,.10); }
 @media (max-width: 640px) { .trade-form-actions > button { flex: 1 1 100%; } }
+
+.trade-advanced-details { grid-column: 1 / -1; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px; background: #fbfcff; }
+.trade-advanced-details summary { cursor: pointer; color: #25205b; font-weight: 700; padding: 4px 0; }
+.trade-advanced-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+@media (max-width: 640px) { .trade-advanced-grid { grid-template-columns: 1fr; } }
