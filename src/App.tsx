@@ -59,6 +59,87 @@ function ComingSoon({ section, onHome }: { section: Section; onHome: () => void 
   );
 }
 
+
+type JournalPageKey = "overview" | "add" | "calendar" | "history" | "reviews" | "integrations";
+
+function JournalWorkspace({ page, onNavigate, onBack }: {
+  page: JournalPageKey;
+  onNavigate: (next: JournalPageKey) => void;
+  onBack: () => void;
+}) {
+  const cards: { key: JournalPageKey; icon: string; title: string; description: string; status: string }[] = [
+    { key: "add", icon: "+", title: "Add Journal", description: "Record a trade, explain your decisions and learn from the experience.", status: "Start a journal entry" },
+    { key: "calendar", icon: "▦", title: "Trading Calendar", description: "See your daily trading outcomes in a clear calendar.", status: "Coming soon" },
+    { key: "history", icon: "↺", title: "Trade History", description: "Find, filter and revisit your recorded trades.", status: "Coming soon" },
+    { key: "reviews", icon: "✎", title: "Trade Reviews", description: "Revisit your execution, mistakes and lessons learned.", status: "Coming soon" },
+    { key: "integrations", icon: "⇄", title: "Broker Integrations", description: "Connect supported brokers and exchanges in a future release.", status: "Planned for later" },
+  ];
+
+  if (page !== "overview") {
+    const selected = cards.find((card) => card.key === page);
+    const isAdd = page === "add";
+    return (
+      <section className="journal-subpage">
+        <button className="journal-back-link" type="button" onClick={onBack}>← Back to Trading Journal</button>
+        <span className="section-kicker">YEMZY EDGE / TRADING JOURNAL</span>
+        <div className="journal-subpage-icon">{selected?.icon || "✦"}</div>
+        <h1>{isAdd ? "Start a new trade journal." : selected?.title || "Trading Journal"}</h1>
+        <p>{isAdd
+          ? "Take your time. Capture what you saw, why you acted, how you managed the trade and what you learned."
+          : selected?.description || "This journal workspace is being prepared."}</p>
+        {isAdd ? (
+          <div className="journal-plan-panel">
+            <div className="journal-plan-heading"><strong>Your guided journal will cover</strong><span>ONE TRADE · ONE COMPLETE RECORD</span></div>
+            <div className="journal-plan-list">
+              {["Trade details and market context", "Market structure, bias and strategy", "Entry, execution and risk management", "Trade outcome and screenshots", "Psychology, mistakes and lessons", "Guided trade mastery review"].map((item, index) => (
+                <div className="journal-plan-item" key={item}><span>{String(index + 1).padStart(2, "0")}</span><strong>{item}</strong><i>Included</i></div>
+              ))}
+            </div>
+            <div className="journal-plan-note">The guided recording form is the next build step. No trade data is being saved yet.</div>
+          </div>
+        ) : (
+          <div className="journal-coming-panel">
+            <span className="journal-coming-mark">✦</span>
+            <strong>This journal space is coming next.</strong>
+            <span>We're building it around genuine trade records, not sample data.</span>
+          </div>
+        )}
+        <button className="journal-primary-button" type="button" onClick={onBack}>Return to Journal</button>
+      </section>
+    );
+  }
+
+  return (
+    <section className="journal-page">
+      <div className="journal-page-heading">
+        <div>
+          <span className="section-kicker">YOUR TRADING RECORDS</span>
+          <h1>Trading Journal</h1>
+          <p>A thoughtful space to record trades, review decisions and improve with every experience.</p>
+        </div>
+        <span className="journal-private-label"><i /> Your private workspace</span>
+      </div>
+      <div className="journal-welcome-strip">
+        <div className="journal-welcome-icon">▧</div>
+        <div><strong>Every trade has something to teach you.</strong><p>Record the details. Be honest about your decisions. Learn from the outcome.</p></div>
+      </div>
+      <div className="journal-section-heading"><div><span className="section-kicker">JOURNAL WORKSPACE</span><h2>What would you like to do?</h2></div></div>
+      <div className="journal-card-grid">
+        {cards.map((card) => (
+          <button className={card.key === "add" ? "journal-action-card journal-add-card" : "journal-action-card"} type="button" key={card.key} onClick={() => onNavigate(card.key)}>
+            <span className="journal-card-icon">{card.icon}</span>
+            <span className="journal-card-arrow">↗</span>
+            <strong>{card.title}</strong>
+            <span className="journal-card-description">{card.description}</span>
+            <span className="journal-card-status">{card.status}</span>
+          </button>
+        ))}
+      </div>
+      <div className="journal-honesty-note"><span>◇</span><p>Your journal starts empty. EDGE will only display trades, results and insights that you actually record.</p></div>
+    </section>
+  );
+}
+
 function PerformanceChart() {
   const ranges = ["1D", "1W", "1M", "3M", "6M", "1Y", "ALL"];
   const [range, setRange] = useState("1M");
@@ -119,6 +200,7 @@ function PerformanceChart() {
 
 function Dashboard({ session, onLogout }: { session: Session; onLogout: () => void }) {
   const [active, setActive] = useState<Section>("Home");
+  const [journalPage, setJournalPage] = useState<JournalPageKey>("overview");
   const [menuOpen, setMenuOpen] = useState(false);
   const [inspirationIndex, setInspirationIndex] = useState(0);
   const inspirationInitialized = useRef(false);
@@ -150,6 +232,7 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
 
   function selectSection(section: Section) {
     setActive(section);
+    if (section === "Journal") setJournalPage("overview");
   }
 
   return (
@@ -161,7 +244,7 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
           {navigation.map((item) => (
             <button key={item.label} className={active === item.label ? "nav-item active" : "nav-item"} onClick={() => selectSection(item.label)} type="button">
               <span className="nav-icon">{item.icon}</span><span>{item.label}</span>
-              {item.label !== "Home" && <small>Coming soon</small>}
+              {item.label !== "Home" && item.label !== "Journal" && <small>Coming soon</small>}
             </button>
           ))}
         </nav>
@@ -229,7 +312,7 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
                     >
                       <span className="edge-drawer-item-icon">{item.icon}</span>
                       <span>{item.label}</span>
-                      {item.label !== "Home" && <small>Coming soon</small>}
+                      {item.label !== "Home" && item.label !== "Journal" && <small>Coming soon</small>}
                     </button>
                   ))}
                 </nav>
@@ -265,7 +348,9 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
           </>
         )}
 
-        {active === "Home" ? (
+        {active === "Journal" ? (
+          <div className="dashboard-content"><JournalWorkspace page={journalPage} onNavigate={setJournalPage} onBack={() => setJournalPage("overview")} /></div>
+        ) : active === "Home" ? (
           <div className="dashboard-content">
             <div className="home-heading">
               <div>
@@ -322,8 +407,8 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
               </button>
               <button className="workspace-card journal-card" type="button" onClick={() => selectSection("Journal")}>
                 <span className="workspace-icon">▧</span><span className="card-arrow">↗</span>
-                <strong>Trading journal</strong><span className="workspace-description">Record your decisions and learn from them.</span>
-                <span className="workspace-state">Coming soon</span>
+                <strong>Trading journal</strong><span className="workspace-description">Record your trades, decisions and lessons.</span>
+                <span className="workspace-state">Open journal</span>
               </button>
             </div>
 
