@@ -172,7 +172,9 @@ Deno.serve(async (req: Request) => {
 
     if (isForexSymbol(rawSymbol)) {
       if (action === "quote") {
-        const upstream = await fetch("https://biquote.io/api/" + rawSymbol, { headers: { Accept: "application/json" } });
+        const quoteEndpoint = new URL("https://biquote.io/api/" + rawSymbol);
+        quoteEndpoint.searchParams.set("allowStale", "false");
+        const upstream = await fetch(quoteEndpoint, { headers: { Accept: "application/json" } });
         const payload = await upstream.json();
         if (!upstream.ok) {
           return json({ code: "biquote_unavailable", error: payload?.message || "No current BiQuote quote is available for this pair." }, upstream.status === 404 ? 404 : 502);

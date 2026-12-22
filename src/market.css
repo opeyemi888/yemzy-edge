@@ -380,3 +380,34 @@
 @media (hover:none) and (pointer:coarse) and (orientation:landscape) {
   .market-chart-data-empty { min-height:180px; }
 }
+
+
+/* Wide chart mode: keep the screen focused on price action, with one floating exit control. */
+.market-chart-workspace.is-expanded:not(:fullscreen) {
+  position:fixed; z-index:10000; inset:0; width:100vw; height:100vh; height:100dvh;
+  display:flex; flex-direction:column; overflow:hidden; border:0; border-radius:0; background:#fff;
+}
+.market-chart-workspace.is-expanded:not(:fullscreen) > .market-chart-toolbar,
+.market-chart-workspace.is-expanded:not(:fullscreen) > .market-chart-quote-strip,
+.market-chart-workspace.is-expanded:not(:fullscreen) > .market-chart-controls,
+.market-chart-workspace.is-expanded:not(:fullscreen) > .market-indicator-row,
+.market-chart-workspace.is-expanded:not(:fullscreen) > .market-chart-footer-note,
+.market-chart-workspace.is-expanded:not(:fullscreen) > .market-chart-mobile-help,
+.market-chart-workspace.is-expanded:not(:fullscreen) > .market-chart-quick-pairs { display:none !important; }
+.market-chart-workspace.is-expanded:not(:fullscreen) > .market-chart-canvas {
+  flex:1; min-height:0; width:100%; height:100%; padding:0; overflow:hidden; background:#fff;
+}
+.market-chart-workspace.is-expanded:not(:fullscreen) .market-lightweight-chart { width:100%; height:100%; min-height:0; }
+.market-chart-exit-overlay {
+  position:fixed; z-index:10002; top:calc(12px + env(safe-area-inset-top)); right:14px;
+  width:42px; height:42px; border:1px solid #dfe7ed; border-radius:50%;
+  color:#142b4a; background:rgba(255,255,255,.94); box-shadow:0 3px 14px rgba(20,43,74,.12);
+  font-size:25px; line-height:1; cursor:pointer;
+}
+.market-chart-quote-strip { grid-template-columns:repeat(6,minmax(0,1fr)); }
+.market-chart-quote-strip .market-bid-value strong { color:#087b59; }
+.market-chart-quote-strip .market-ask-value strong { color:#bd4553; }
+@media (max-width:760px) {
+  .market-chart-quote-strip { grid-template-columns:repeat(3,minmax(0,1fr)); row-gap:12px; }
+  .market-chart-exit-overlay { top:calc(8px + env(safe-area-inset-top)); right:8px; }
+}

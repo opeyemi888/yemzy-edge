@@ -170,11 +170,17 @@ type MarketQuote = {
 };
 function ChartCanvas({ bars, chartType, indicators }: { bars: MarketBar[]; chartType: string; indicators: string[] }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<any>(null);
+  const mainSeriesRef = useRef<any>(null);
+  const overlaySeriesRef = useRef<any[]>([]);
+  const previousBarsRef = useRef<MarketBar[]>([]);
+
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || !bars.length) return;
+    if (!container) return;
     const chart = createChart(container, {
-      width: Math.max(320, container.clientWidth), height: Math.max(280, container.clientHeight || 340),
+      width: Math.max(320, container.clientWidth),
+      height: Math.max(240, container.clientHeight || 340),
       layout: { background: { type: ColorType.Solid, color: "#ffffff" }, textColor: "#8190a0", fontFamily: "Inter, Arial, sans-serif", fontSize: 11 },
       grid: { vertLines: { color: "#f0f3f6" }, horzLines: { color: "#edf1f4" } },
       rightPriceScale: { borderColor: "#e7edf2", scaleMargins: { top: 0.12, bottom: 0.12 } },
@@ -183,43 +189,78 @@ function ChartCanvas({ bars, chartType, indicators }: { bars: MarketBar[]; chart
       handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
       handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
     });
-    const candles = bars.map(({ time, open, high, low, close }) => ({ time, open, high, low, close }));
-    const closes = bars.map(({ time, close }) => ({ time, value: close }));
+    chartRef.current = chart;
     if (chartType === "Candles") {
-      const series = chart.addSeries(CandlestickSeries, { upColor: "#0f9d75", downColor: "#d34b5a", borderVisible: false, wickUpColor: "#0f9d75", wickDownColor: "#d34b5a" });
-      series.setData(candles);
+      mainSeriesRef.current = chart.addSeries(CandlestickSeries, { upColor: "#0f9d75", downColor: "#d34b5a", borderVisible: false, wickUpColor: "#0f9d75", wickDownColor: "#d34b5a" });
     } else if (chartType === "Line") {
-      const series = chart.addSeries(LineSeries, { color: "#0f9d75", lineWidth: 2, priceLineVisible: false });
-      series.setData(closes);
+      mainSeriesRef.current = chart.addSeries(LineSeries, { color: "#0f9d75", lineWidth: 2, priceLineVisible: false });
     } else {
-      const series = chart.addSeries(AreaSeries, { lineColor: "#0f9d75", topColor: "rgba(15,157,117,0.22)", bottomColor: "rgba(15,157,117,0.01)", lineWidth: 2, priceLineVisible: false });
-      series.setData(closes);
+      mainSeriesRef.current = chart.addSeries(AreaSeries, { lineColor: "#0f9d75", topColor: "rgba(15,157,117,0.22)", bottomColor: "rgba(15,157,117,0.01)", lineWidth: 2, priceLineVisible: false });
     }
-    if (indicators.includes("SMA")) {
-      const sma = chart.addSeries(LineSeries, { color: "#3478c8", lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
-      sma.setData(bars.map((bar,index) => ({ time: bar.time, value: bars.slice(Math.max(0,index-19),index+1).reduce((sum,item)=>sum+item.close,0)/Math.min(index+1,20) })));
-    }
-    if (indicators.includes("EMA")) {
-      let ema = bars[0].close;
-      const values = bars.map((bar,index) => { ema = index===0 ? bar.close : bar.close*(2/21)+ema*(19/21); return {time:bar.time,value:ema}; });
-      const emaSeries = chart.addSeries(LineSeries, { color: "#d49a35", lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
-      emaSeries.setData(values);
-    }
+
+    const overlays: any[] = [];
+    if (indicators.includes("SMA")) overlays.push({ kind: "SMA", series: chart.addSeries(LineSeries, { color: "#3478c8", lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }) });
+    if (indicators.includes("EMA")) overlays.push({ kind: "EMA", series: chart.addSeries(LineSeries, { color: "#d49a35", lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }) });
     if (indicators.includes("Bollinger Bands")) {
-      const upper = chart.addSeries(LineSeries, { color: "#9b7ac8", lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
-      const lower = chart.addSeries(LineSeries, { color: "#9b7ac8", lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
-      const bands = bars.map((bar,index) => { const windowBars=bars.slice(Math.max(0,index-19),index+1); const mean=windowBars.reduce((sum,item)=>sum+item.close,0)/windowBars.length; const variance=windowBars.reduce((sum,item)=>sum+Math.pow(item.close-mean,2),0)/windowBars.length; const deviation=2*Math.sqrt(variance); return {time:bar.time,upper:mean+deviation,lower:mean-deviation}; });
-      upper.setData(bands.map((item)=>({time:item.time,value:item.upper})));
-      lower.setData(bands.map((item)=>({time:item.time,value:item.lower})));
+      overlays.push({ kind: "BOLL_UPPER", series: chart.addSeries(LineSeries, { color: "#9b7ac8", lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }) });
+      overlays.push({ kind: "BOLL_LOWER", series: chart.addSeries(LineSeries, { color: "#9b7ac8", lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }) });
     }
-    chart.timeScale().fitContent();
-    const resize = () => chart.applyOptions({ width: Math.max(320, container.clientWidth), height: Math.max(280, container.clientHeight || 340) });
+    overlaySeriesRef.current = overlays;
+    previousBarsRef.current = [];
+    const resize = () => chart.applyOptions({ width: Math.max(320, container.clientWidth), height: Math.max(240, container.clientHeight || 340) });
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
     observer?.observe(container);
     window.addEventListener("resize", resize);
-    return () => { observer?.disconnect(); window.removeEventListener("resize", resize); chart.remove(); };
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", resize);
+      chart.remove();
+      chartRef.current = null;
+      mainSeriesRef.current = null;
+      overlaySeriesRef.current = [];
+      previousBarsRef.current = [];
+    };
+  }, [chartType, indicators]);
+
+  useEffect(() => {
+    const main = mainSeriesRef.current;
+    if (!main || !bars.length) return;
+    const previous = previousBarsRef.current;
+    const sameHistory = previous.length > 0
+      && bars.length >= previous.length
+      && bars.length <= previous.length + 1
+      && previous.every((bar, index) => bars[index]?.time === bar.time);
+    const latest = bars[bars.length - 1];
+    const mainPoint = chartType === "Candles"
+      ? { time: latest.time, open: latest.open, high: latest.high, low: latest.low, close: latest.close }
+      : { time: latest.time, value: latest.close };
+    if (sameHistory) main.update(mainPoint);
+    else main.setData(chartType === "Candles"
+      ? bars.map(({ time, open, high, low, close }) => ({ time, open, high, low, close }))
+      : bars.map(({ time, close }) => ({ time, value: close })));
+
+    for (const overlay of overlaySeriesRef.current) {
+      if (overlay.kind === "SMA") {
+        overlay.series.setData(bars.map((bar, index) => ({ time: bar.time, value: bars.slice(Math.max(0, index - 19), index + 1).reduce((sum, item) => sum + item.close, 0) / Math.min(index + 1, 20) })));
+      } else if (overlay.kind === "EMA") {
+        let ema = bars[0].close;
+        overlay.series.setData(bars.map((bar, index) => { ema = index === 0 ? bar.close : bar.close * (2 / 21) + ema * (19 / 21); return { time: bar.time, value: ema }; }));
+      } else {
+        const bands = bars.map((bar, index) => {
+          const windowBars = bars.slice(Math.max(0, index - 19), index + 1);
+          const mean = windowBars.reduce((sum, item) => sum + item.close, 0) / windowBars.length;
+          const variance = windowBars.reduce((sum, item) => sum + Math.pow(item.close - mean, 2), 0) / windowBars.length;
+          const deviation = 2 * Math.sqrt(variance);
+          return { time: bar.time, upper: mean + deviation, lower: mean - deviation };
+        });
+        overlay.series.setData(bands.map((item: any) => ({ time: item.time, value: overlay.kind === "BOLL_UPPER" ? item.upper : item.lower })));
+      }
+    }
+    if (!previous.length) chartRef.current?.timeScale().fitContent();
+    previousBarsRef.current = bars;
   }, [bars, chartType, indicators]);
-  return <div className="market-lightweight-chart" ref={containerRef} role="img" aria-label={chartType + " chart using verified provider candles."} />;
+
+  return <div className="market-lightweight-chart" ref={containerRef} role="img" aria-label={chartType + " chart using provider candles with live updates when available."} />;
 }
 function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, watched, onToggleWatch }: { instrument: Instrument; onExpand: () => void; expanded: boolean; onSelectInstrument: (symbol: string) => void; watched: boolean; onToggleWatch: () => void }) {
   const [timeframe, setTimeframe] = useState("1H"), [chartType, setChartType] = useState("Candles"), [indicators, setIndicators] = useState<string[]>([]);
@@ -266,11 +307,10 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, wa
   }, [instrument.symbol, timeframe]);
 
   useEffect(() => {
+    if (instrument.category === "Forex") return;
     let active = true;
     const loadQuote = async () => {
-      const { data, error } = await supabase.functions.invoke("market-data", {
-        body: { action: "quote", symbol: instrument.symbol },
-      });
+      const { data, error } = await supabase.functions.invoke("market-data", { body: { action: "quote", symbol: instrument.symbol } });
       if (!active) return;
       if (error || !data?.quote) {
         const response = error?.context as Response | undefined;
@@ -282,83 +322,135 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, wa
       setQuote(data.quote as MarketQuote);
       setDataStatus("connected");
       setDataSource(data.source || data.quote.provider || "Market data provider");
-      setDataMessage(data.quote.provider === "BiQuote"
-        ? (data.quote.marketState === "closed" ? "Forex market closed. Showing the last indicative quote; check its age." : "Indicative live Forex quote. Prices may differ from your broker.")
-        : "Provider quote received. Check the timestamp for freshness.");
+      setDataMessage("Provider quote received. Check the timestamp for freshness.");
       setLastUpdated(data.receivedAt || new Date().toISOString());
     };
     void loadQuote();
     const timer = window.setInterval(() => { void loadQuote(); }, 30000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [instrument.symbol]);
+  }, [instrument.category, instrument.symbol]);
 
+  const latestTickTimeRef = useRef(0);
   useEffect(() => {
     if (instrument.category !== "Forex") return;
     let active = true;
+    latestTickTimeRef.current = 0;
+    const intervalSeconds: Record<string, number> = { "1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1H": 3600, "4H": 14400, "1D": 86400 };
+    const providerInterval = timeframe.toLowerCase();
+    const candleSeconds = intervalSeconds[timeframe] || 3600;
     const connection = new HubConnectionBuilder()
       .withUrl("https://biquote.io/hubs/tick")
       .withAutomaticReconnect()
       .configureLogging(LogLevel.Warning)
       .build();
+
     const receiveTick = (tick: Record<string, unknown>) => {
       if (!active || tick.symbol !== instrument.symbol) return;
       const timestamp = typeof tick.timestamp === "string" ? Date.parse(tick.timestamp) : Number.NaN;
+      const tickSeconds = Number.isFinite(timestamp) ? Math.floor(timestamp / 1000) : Math.floor(Date.now() / 1000);
+      if (tickSeconds < latestTickTimeRef.current) return;
+      latestTickTimeRef.current = Math.max(latestTickTimeRef.current, tickSeconds);
+      const mid = Number(tick.mid), bid = Number(tick.bid), ask = Number(tick.ask);
+      if (!Number.isFinite(mid) || mid <= 0) return;
       const marketState = typeof tick.marketState === "string" ? tick.marketState : "open";
       const age = typeof tick.quoteAgeSeconds === "number" ? tick.quoteAgeSeconds : null;
       setQuote((current) => ({
         ...(current || { open: null, previousClose: null, change: null, volume: null }),
-        close: typeof tick.mid === "number" ? tick.mid : null,
-        high: typeof tick.high === "number" ? tick.high : current?.high ?? null,
-        low: typeof tick.low === "number" ? tick.low : current?.low ?? null,
-        percentChange: marketState === "closed" ? null : typeof tick.dayDiffPercent === "number" ? tick.dayDiffPercent : null,
+        close: mid,
+        high: Number.isFinite(Number(tick.high)) ? Number(tick.high) : current?.high ?? null,
+        low: Number.isFinite(Number(tick.low)) ? Number(tick.low) : current?.low ?? null,
+        percentChange: marketState === "closed" ? null : Number.isFinite(Number(tick.dayDiffPercent)) ? Number(tick.dayDiffPercent) : null,
         datetime: typeof tick.timestamp === "string" ? tick.timestamp : null,
-        timestamp: Number.isFinite(timestamp) ? Math.floor(timestamp / 1000) : null,
+        timestamp: tickSeconds,
         exchange: "Forex", currency: "Indicative · BiQuote", isMarketOpen: marketState !== "closed",
         provider: "BiQuote", dataType: "Indicative live",
-        bid: typeof tick.bid === "number" ? tick.bid : null,
-        ask: typeof tick.ask === "number" ? tick.ask : null,
-        spread: typeof tick.spread === "number" ? tick.spread : null,
+        bid: Number.isFinite(bid) ? bid : null, ask: Number.isFinite(ask) ? ask : null,
+        spread: Number.isFinite(Number(tick.spread)) ? Number(tick.spread) : null,
         marketState, stale: tick.stale === true, quoteAgeSeconds: age,
         upstreamSource: typeof tick.source === "string" ? tick.source : null,
       }));
+      const bucketTime = Math.floor(tickSeconds / candleSeconds) * candleSeconds as UTCTimestamp;
+      setBars((current) => {
+        if (!current.length) return current;
+        const latest = current[current.length - 1];
+        if (bucketTime < latest.time) return current;
+        if (bucketTime === latest.time) {
+          const updated = { ...latest, high: Math.max(latest.high, mid), low: Math.min(latest.low, mid), close: mid };
+          return [...current.slice(0, -1), updated];
+        }
+        return [...current, { time: bucketTime, open: mid, high: mid, low: mid, close: mid }];
+      });
       setDataStatus("connected");
-      setDataSource("BiQuote · SignalR");
+      setDataSource("BiQuote · Live stream");
       setDataMessage(tick.stale === true
-        ? "Last indicative quote is stale (" + (age ?? "unknown") + " seconds old)."
-        : "Indicative live Forex ticks received. Prices may differ from your broker.");
+        ? "The provider marked this quote as stale (" + (age ?? "unknown") + " seconds old)."
+        : "Live indicative prices from BiQuote. These may differ from your broker.");
       if (Number.isFinite(timestamp)) setLastUpdated(new Date(timestamp).toISOString());
     };
+
+    const receiveCandle = (candle: Record<string, unknown>) => {
+      if (!active || candle.symbol !== instrument.symbol || String(candle.interval).toLowerCase() !== providerInterval) return;
+      const timeMs = typeof candle.openTime === "string" ? Date.parse(candle.openTime) : Number.NaN;
+      const time = (Number.isFinite(timeMs) ? Math.floor(timeMs / 1000) : Number.NaN) as UTCTimestamp;
+      const open = Number(candle.open), high = Number(candle.high), low = Number(candle.low), close = Number(candle.close);
+      if (!Number.isFinite(time) || ![open, high, low, close].every(Number.isFinite)) return;
+      setBars((current) => {
+        const next = [...current];
+        const index = next.findIndex((bar) => bar.time === time);
+        const completed = { time, open, high, low, close };
+        if (index >= 0) next[index] = completed;
+        else next.push(completed);
+        next.sort((a, b) => a.time - b.time);
+        return next.slice(-500);
+      });
+    };
+
     connection.on("ReceiveTick", receiveTick);
+    connection.on("ReceiveCandle", receiveCandle);
     const subscribe = async () => {
       await connection.start();
-      if (active) await connection.invoke("Subscribe", [instrument.symbol]);
+      if (!active) return;
+      await connection.invoke("Subscribe", [instrument.symbol]);
+      await connection.invoke("SubscribeCandles", [instrument.symbol], providerInterval);
+      const latest = await connection.invoke("GetLatestTick", instrument.symbol).catch(() => null);
+      if (latest && active) receiveTick(latest as Record<string, unknown>);
     };
     void subscribe().catch(() => {
-      if (active) setDataMessage("Live stream unavailable. Periodic quote refresh remains active.");
+      if (active) setDataMessage("Live stream unavailable. Waiting to reconnect; no simulated prices are shown.");
     });
-    connection.onreconnected(() => {
-      if (active) void connection.invoke("Subscribe", [instrument.symbol]).catch(() => undefined);
+    connection.onreconnected(async () => {
+      if (!active) return;
+      try {
+        await connection.invoke("Subscribe", [instrument.symbol]);
+        await connection.invoke("SubscribeCandles", [instrument.symbol], providerInterval);
+        const latest = await connection.invoke("GetLatestTick", instrument.symbol).catch(() => null);
+        if (latest && active) receiveTick(latest as Record<string, unknown>);
+      } catch {
+        if (active) setDataMessage("Reconnecting to the live market feed…");
+      }
     });
     return () => {
       active = false;
       connection.off("ReceiveTick", receiveTick);
+      connection.off("ReceiveCandle", receiveCandle);
       void connection.stop();
     };
-  }, [instrument.category, instrument.symbol]);
+  }, [instrument.category, instrument.symbol, timeframe]);
   return (
     <section className={expanded ? "market-chart-workspace is-expanded" : "market-chart-workspace"}>
+      {expanded && <button type="button" className="market-chart-exit-overlay" onClick={onExpand} aria-label="Exit wide chart">×</button>}
       <div className="market-chart-toolbar">
         <div className="market-chart-symbol"><InstrumentMark instrument={instrument} /><div><strong>{formatSymbol(instrument.symbol)}</strong><small>{instrument.name}</small></div>
           <button type="button" className={watched ? "market-star-button is-active" : "market-star-button"} onClick={onToggleWatch} aria-pressed={watched} aria-label={watched ? "Remove from watchlist" : "Add to watchlist"} title={watched ? "Remove from watchlist" : "Add to watchlist"}>{watched ? "★" : "☆"}</button>
         </div>
-        <div className="market-chart-toolbar-actions"><span className={"market-data-state " + (dataStatus === "connected" ? "is-connected" : dataStatus === "error" ? "is-error" : "")}><i /> {dataStatus === "connected" ? (quote?.provider === "BiQuote" ? (quote.stale ? "Stale quote" : quote.marketState === "closed" ? "Market closed" : "Indicative live") : "Provider connected") : dataStatus === "loading" ? "Loading provider data" : "Data unavailable"}</span><button type="button" className="market-chart-expand" onClick={onExpand}>{expanded ? "Exit chart" : "Landscape chart"} <span>⛶</span></button></div>
+        <div className="market-chart-toolbar-actions"><span className={"market-data-state " + (dataStatus === "connected" ? "is-connected" : dataStatus === "error" ? "is-error" : "")}><i /> {dataStatus === "connected" ? (quote?.provider === "BiQuote" ? (quote.stale ? "Stale quote" : quote.marketState === "closed" ? "Market closed" : "Indicative live") : "Provider connected") : dataStatus === "loading" ? "Loading provider data" : "Data unavailable"}</span><button type="button" className="market-chart-expand" onClick={onExpand}>{expanded ? "Exit wide chart" : "Expand chart"} <span>⛶</span></button></div>
       </div>
       <div className="market-chart-quote-strip">
         <div><small>LAST PRICE</small><strong>{quote?.close === null || quote?.close === undefined ? "—" : quote.close.toLocaleString(undefined, { maximumFractionDigits: 8 })}</strong></div>
         <div><small>CHANGE</small><strong className={quote?.percentChange === null || quote?.percentChange === undefined ? "" : quote.percentChange >= 0 ? "market-positive" : "market-negative"}>{quote?.percentChange === null || quote?.percentChange === undefined ? "—" : (quote.percentChange > 0 ? "+" : "") + quote.percentChange.toFixed(2) + "%"}</strong></div>
         <div><small>DAY HIGH</small><strong>{quote?.high === null || quote?.high === undefined ? "—" : quote.high.toLocaleString(undefined, { maximumFractionDigits: 8 })}</strong></div>
         <div><small>DAY LOW</small><strong>{quote?.low === null || quote?.low === undefined ? "—" : quote.low.toLocaleString(undefined, { maximumFractionDigits: 8 })}</strong></div>
-        <div><small>{quote?.provider === "BiQuote" ? "BID / ASK" : "VOLUME"}</small><strong>{quote?.provider === "BiQuote" ? (quote.bid == null || quote.ask == null ? "—" : quote.bid.toLocaleString(undefined, { maximumFractionDigits: 8 }) + " / " + quote.ask.toLocaleString(undefined, { maximumFractionDigits: 8 })) : quote?.volume === null || quote?.volume === undefined ? "—" : quote.volume.toLocaleString()}</strong></div>
+        {quote?.provider === "BiQuote" ? <><div className="market-bid-value"><small>BID</small><strong>{quote.bid == null ? "—" : quote.bid.toLocaleString(undefined, { maximumFractionDigits: 8 })}</strong></div><div className="market-ask-value"><small>ASK</small><strong>{quote.ask == null ? "—" : quote.ask.toLocaleString(undefined, { maximumFractionDigits: 8 })}</strong></div></> : <div><small>VOLUME</small><strong>{quote?.volume == null ? "—" : quote.volume.toLocaleString()}</strong></div>}
       </div>
       <div className="market-chart-controls">
         <div className="market-timeframes" aria-label="Chart timeframe">{timeframes.map((item) => <button key={item} type="button" className={timeframe === item ? "active" : ""} aria-pressed={timeframe === item} onClick={() => setTimeframe(item)}>{item}</button>)}</div>
@@ -368,8 +460,8 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, wa
         {bars.length ? <ChartCanvas bars={bars} chartType={chartType} indicators={indicators} /> : <div className="market-chart-data-empty"><strong>{dataStatus === "loading" ? "Connecting to market data…" : "No verified chart data available"}</strong><p>{dataMessage}</p><small>Chart candles are never generated or substituted with sample values.</small></div>}
       </div>
       <div className="market-indicator-row"><span>Overlays</span>{availableIndicators.map((item) => <button type="button" key={item} className={indicators.includes(item) ? "active" : ""} aria-pressed={indicators.includes(item)} onClick={() => setIndicators((current) => current.includes(item) ? current.filter((value) => value !== item) : [...current, item])}>{item}</button>)}</div>
-      <div className="market-chart-footer-note"><span>Source: {dataSource}{quote?.provider === "BiQuote" ? " · Indicative prices" : ""}</span><span>{lastUpdated ? "Last update: " + new Date(lastUpdated).toLocaleString() : "Waiting for provider response"}</span></div>
-      <div className="market-chart-mobile-help">For the widest chart, rotate your phone to landscape. Use Landscape chart to expand the workspace; your browser may ask permission to lock orientation.</div>
+      <div className="market-chart-footer-note"><span>Source: {dataSource}{quote?.provider === "BiQuote" ? " · Indicative prices" : ""}</span><span>{quote?.provider === "BiQuote" && quote.datetime ? "Provider time: " + new Date(quote.datetime).toLocaleTimeString() + (quote.quoteAgeSeconds == null ? "" : " · " + quote.quoteAgeSeconds + "s age") : lastUpdated ? "Last update: " + new Date(lastUpdated).toLocaleString() : "Waiting for provider response"}</span></div>
+      <div className="market-chart-mobile-help">Tip: expand the chart for a distraction-free view. Use two fingers to zoom on touch screens.</div>
       <div className="market-chart-quick-pairs"><label htmlFor="market-chart-pair">Switch instrument</label><select id="market-chart-pair" value={instrument.symbol} onChange={(event) => onSelectInstrument(event.target.value)}>{instruments.map((item) => <option key={item.symbol} value={item.symbol}>{formatSymbol(item.symbol)} · {item.category}</option>)}</select></div>
     </section>
   );
