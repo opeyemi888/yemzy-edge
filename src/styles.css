@@ -377,3 +377,26 @@ button { cursor: pointer; }
   .market-empty { padding: 12px; align-items: flex-start; }
   .account-menu-links button { min-height: 45px; }
 }
+
+
+/* Inspiration image fades into the banner; its caption sits beneath the image */
+.welcome-visual img {
+  top: 0;
+  bottom: auto;
+  height: 78%;
+  -webkit-mask-image: linear-gradient(90deg,transparent 0%,rgba(0,0,0,.2) 22%,#000 52%),linear-gradient(180deg,#000 66%,transparent 100%);
+  mask-image: linear-gradient(90deg,transparent 0%,rgba(0,0,0,.2) 22%,#000 52%),linear-gradient(180deg,#000 66%,transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+.welcome-inspiration {
+  right: 27px;
+  bottom: 17px;
+  width: min(69%,300px);
+  padding: 0;
+  background: none;
+}
+@media (max-width: 650px) {
+  .welcome-visual img { height: 70%; }
+  .welcome-inspiration { right: 13px; bottom: 11px; width: 75%; }
+}
