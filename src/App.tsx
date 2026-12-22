@@ -3,6 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
 import EdgeBrand from "./components/EdgeBrand";
 import AddTradeJournal from "./components/AddTradeJournal";
+import TradeHistory from "./components/TradeHistory";
 
 type AuthMode = "login" | "signup" | "recovery";
 type Section = "Home" | "Markets" | "Plans" | "Journal" | "More";
@@ -91,10 +92,7 @@ function JournalWorkspace({ page, onNavigate, onBack }: {
         {isAdd ? (
           <AddTradeJournal onBack={onBack} />
         ) : page === "history" ? (
-          <div className="trade-history-preview">
-            <div className="trade-history-intro"><span className="section-kicker">YOUR RECORDED TRADES</span><h2>A simple conversation-style history.</h2><p>When you save a journal, it will appear here as a compact row. Tap any trade to open its full journal, answers, result and screenshots.</p></div>
-            <div className="trade-history-empty"><span>▤</span><strong>No trade journals yet</strong><p>Your saved trades will appear here. No sample trades or made-up results.</p><button type="button" className="journal-primary-button" onClick={() => onNavigate("add")}>Add your first trade</button></div>
-          </div>
+          <TradeHistory onAdd={() => onNavigate("add")} />
         ) : (
           <>
             <div className="journal-coming-panel">
