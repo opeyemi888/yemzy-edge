@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AreaSeries, CandlestickSeries, ColorType, CrosshairMode, LineSeries, createChart, type UTCTimestamp } from "lightweight-charts";
 import "../market.css";
 
 type MarketCategory = "Forex" | "Crypto" | "Stocks" | "Indices" | "Commodities";
@@ -43,7 +44,59 @@ const instruments: Instrument[] = [
   { symbol: "XAGUSD", name: "Silver / US Dollar", category: "Commodities" },
   { symbol: "USOIL", name: "US Crude Oil", category: "Commodities" },
   { symbol: "UKOIL", name: "Brent Crude Oil", category: "Commodities" },
-  { symbol: "NATGAS", name: "Natural Gas", category: "Commodities" },
+  { symbol: "NATGAS", name: "Natural Gas", category: "Commodities" },,
+  { symbol: "GBPCAD", name: "British Pound / Canadian Dollar", category: "Forex", base: "GBP", quote: "CAD" },
+  { symbol: "GBPAUD", name: "British Pound / Australian Dollar", category: "Forex", base: "GBP", quote: "AUD" },
+  { symbol: "GBPNZD", name: "British Pound / New Zealand Dollar", category: "Forex", base: "GBP", quote: "NZD" },
+  { symbol: "GBPCHF", name: "British Pound / Swiss Franc", category: "Forex", base: "GBP", quote: "CHF" },
+  { symbol: "EURAUD", name: "Euro / Australian Dollar", category: "Forex", base: "EUR", quote: "AUD" },
+  { symbol: "EURCAD", name: "Euro / Canadian Dollar", category: "Forex", base: "EUR", quote: "CAD" },
+  { symbol: "EURNZD", name: "Euro / New Zealand Dollar", category: "Forex", base: "EUR", quote: "NZD" },
+  { symbol: "AUDCAD", name: "Australian Dollar / Canadian Dollar", category: "Forex", base: "AUD", quote: "CAD" },
+  { symbol: "AUDCHF", name: "Australian Dollar / Swiss Franc", category: "Forex", base: "AUD", quote: "CHF" },
+  { symbol: "AUDNZD", name: "Australian Dollar / New Zealand Dollar", category: "Forex", base: "AUD", quote: "NZD" },
+  { symbol: "CADJPY", name: "Canadian Dollar / Japanese Yen", category: "Forex", base: "CAD", quote: "JPY" },
+  { symbol: "CHFJPY", name: "Swiss Franc / Japanese Yen", category: "Forex", base: "CHF", quote: "JPY" },
+  { symbol: "NZDJPY", name: "New Zealand Dollar / Japanese Yen", category: "Forex", base: "NZD", quote: "JPY" },
+  { symbol: "NZDCAD", name: "New Zealand Dollar / Canadian Dollar", category: "Forex", base: "NZD", quote: "CAD" },
+  { symbol: "CADCHF", name: "Canadian Dollar / Swiss Franc", category: "Forex", base: "CAD", quote: "CHF" },
+  { symbol: "NZDCHF", name: "New Zealand Dollar / Swiss Franc", category: "Forex", base: "NZD", quote: "CHF" },
+  { symbol: "USDZAR", name: "US Dollar / South African Rand", category: "Forex", base: "USD", quote: "ZAR" },
+  { symbol: "USDMXN", name: "US Dollar / Mexican Peso", category: "Forex", base: "USD", quote: "MXN" },
+  { symbol: "AVAXUSD", name: "Avalanche / US Dollar", category: "Crypto", base: "AVAX", quote: "USD" },
+  { symbol: "LINKUSD", name: "Chainlink / US Dollar", category: "Crypto", base: "LINK", quote: "USD" },
+  { symbol: "DOTUSD", name: "Polkadot / US Dollar", category: "Crypto", base: "DOT", quote: "USD" },
+  { symbol: "TRXUSD", name: "TRON / US Dollar", category: "Crypto", base: "TRX", quote: "USD" },
+  { symbol: "BCHUSD", name: "Bitcoin Cash / US Dollar", category: "Crypto", base: "BCH", quote: "USD" },
+  { symbol: "TONUSD", name: "Toncoin / US Dollar", category: "Crypto", base: "TON", quote: "USD" },
+  { symbol: "SHIBUSD", name: "Shiba Inu / US Dollar", category: "Crypto", base: "SHIB", quote: "USD" },
+  { symbol: "SUIUSD", name: "Sui / US Dollar", category: "Crypto", base: "SUI", quote: "USD" },
+  { symbol: "XLMUSD", name: "Stellar / US Dollar", category: "Crypto", base: "XLM", quote: "USD" },
+  { symbol: "HBARUSD", name: "Hedera / US Dollar", category: "Crypto", base: "HBAR", quote: "USD" },
+  { symbol: "BRK.B", name: "Berkshire Hathaway Class B", category: "Stocks" },
+  { symbol: "JPM", name: "JPMorgan Chase & Co.", category: "Stocks" },
+  { symbol: "V", name: "Visa Inc.", category: "Stocks" },
+  { symbol: "WMT", name: "Walmart Inc.", category: "Stocks" },
+  { symbol: "NFLX", name: "Netflix Inc.", category: "Stocks" },
+  { symbol: "AMD", name: "Advanced Micro Devices", category: "Stocks" },
+  { symbol: "ORCL", name: "Oracle Corporation", category: "Stocks" },
+  { symbol: "COST", name: "Costco Wholesale", category: "Stocks" },
+  { symbol: "AVGO", name: "Broadcom Inc.", category: "Stocks" },
+  { symbol: "KO", name: "The Coca-Cola Company", category: "Stocks" },
+  { symbol: "DIS", name: "The Walt Disney Company", category: "Stocks" },
+  { symbol: "PFE", name: "Pfizer Inc.", category: "Stocks" },
+  { symbol: "INTC", name: "Intel Corporation", category: "Stocks" },
+  { symbol: "AUS200", name: "ASX 200 Index", category: "Indices" },
+  { symbol: "EU50", name: "EURO STOXX 50 Index", category: "Indices" },
+  { symbol: "FRA40", name: "CAC 40 Index", category: "Indices" },
+  { symbol: "HK50", name: "Hang Seng Index", category: "Indices" },
+  { symbol: "COPPER", name: "Copper", category: "Commodities" },
+  { symbol: "PLATINUM", name: "Platinum", category: "Commodities" },
+  { symbol: "PALLADIUM", name: "Palladium", category: "Commodities" },
+  { symbol: "WHEAT", name: "Wheat", category: "Commodities" },
+  { symbol: "CORN", name: "Corn", category: "Commodities" },
+  { symbol: "COFFEE", name: "Coffee", category: "Commodities" },
+  { symbol: "COTTON", name: "Cotton", category: "Commodities" },
 ];
 
 const categories: Array<"All" | MarketCategory> = ["All", "Forex", "Crypto", "Stocks", "Indices", "Commodities"];
@@ -104,95 +157,95 @@ function InstrumentRow({ instrument, watched, onToggle, onOpen }: {
   );
 }
 
-function CandlePreview({ timeframe }: { timeframe: string }) {
-  const candles = Array.from({ length: 48 }, (_, index) => {
-    const wave = Math.sin(index * 0.59) * 8 + Math.cos(index * 0.19) * 11 + index * 0.34;
-    const open = 112 + wave + Math.sin(index * 1.31) * 4;
-    const close = open + Math.sin(index * 1.77 + 0.4) * 7;
-    const high = Math.max(open, close) + 2 + (index % 4) * 1.3;
-    const low = Math.min(open, close) - 2 - (index % 3) * 1.2;
-    return { open, close, high, low };
+type PreviewBar = { time: UTCTimestamp; open: number; high: number; low: number; close: number };
+function buildPreviewBars(symbol: string, timeframe: string): PreviewBar[] {
+  const step = ({ "1m":60, "5m":300, "15m":900, "30m":1800, "1H":3600, "4H":14400, "1D":86400, "1W":604800, "1M":2592000 } as Record<string,number>)[timeframe] || 3600;
+  const seed = [...symbol].reduce((sum, character) => sum + character.charCodeAt(0), 0);
+  let previous = 100 + (seed % 90);
+  const now = Math.floor(Date.now() / 1000);
+  return Array.from({ length: 90 }, (_, index) => {
+    const drift = Math.sin((index + seed) * 0.31) * 1.15 + Math.cos((index + seed) * 0.13) * 0.72 + Math.sin(index * 0.07) * 0.45;
+    const open = previous, close = Math.max(0.01, open + drift);
+    const high = Math.max(open, close) + 0.35 + Math.abs(Math.sin(index * 0.8)) * 0.8;
+    const low = Math.max(0.005, Math.min(open, close) - 0.35 - Math.abs(Math.cos(index * 0.6)) * 0.8);
+    previous = close;
+    return { time: (now - (89 - index) * step) as UTCTimestamp, open, high, low, close };
   });
-  const min = Math.min(...candles.map((c) => c.low)) - 4;
-  const max = Math.max(...candles.map((c) => c.high)) + 4;
-  const y = (value: number) => 250 - ((value - min) / (max - min)) * 220;
-  return (
-    <svg className="market-candle-svg" viewBox="0 0 900 280" role="img" aria-label={"Illustrative candlestick chart preview on " + timeframe + " timeframe. This is not live market data."} preserveAspectRatio="none">
-      {[30, 85, 140, 195, 250].map((line) => <g key={line}><line x1="0" x2="900" y1={line} y2={line} className="market-chart-gridline" /><text x="890" y={line - 5} textAnchor="end" className="market-chart-axis-label">{(max - ((line - 30) / 220) * (max - min)).toFixed(2)}</text></g>)}
-      {candles.map((candle, index) => {
-        const x = 18 + index * 18.2;
-        const up = candle.close >= candle.open;
-        const top = y(Math.max(candle.open, candle.close));
-        const bodyHeight = Math.max(2, Math.abs(y(candle.open) - y(candle.close)));
-        return <g key={index} className={up ? "market-candle-up" : "market-candle-down"}>
-          <line x1={x + 5} x2={x + 5} y1={y(candle.high)} y2={y(candle.low)} stroke="currentColor" strokeWidth="1.4" />
-          <rect x={x} y={top} width="10" height={bodyHeight} rx="1" fill="currentColor" />
-        </g>;
-      })}
-    </svg>
-  );
 }
-
-function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument }: {
-  instrument: Instrument; onExpand: () => void; expanded: boolean; onSelectInstrument: (symbol: string) => void;
-}) {
-  const [timeframe, setTimeframe] = useState("1H");
-  const [chartType, setChartType] = useState("Candles");
-  const [indicators, setIndicators] = useState<string[]>([]);
+function ChartCanvas({ instrument, timeframe, chartType, indicators }: { instrument: Instrument; timeframe: string; chartType: string; indicators: string[] }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const bars = useMemo(() => buildPreviewBars(instrument.symbol, timeframe), [instrument.symbol, timeframe]);
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const chart = createChart(container, {
+      width: Math.max(320, container.clientWidth), height: Math.max(280, container.clientHeight || 340),
+      layout: { background: { type: ColorType.Solid, color: "#ffffff" }, textColor: "#8190a0", fontFamily: "Inter, Arial, sans-serif", fontSize: 11 },
+      grid: { vertLines: { color: "#f0f3f6" }, horzLines: { color: "#edf1f4" } },
+      rightPriceScale: { borderColor: "#e7edf2", scaleMargins: { top: 0.12, bottom: 0.12 } },
+      timeScale: { borderColor: "#e7edf2", timeVisible: true, secondsVisible: false, rightOffset: 5 },
+      crosshair: { mode: CrosshairMode.Normal, vertLine: { color: "#9aabbc", style: 2 }, horzLine: { color: "#9aabbc", style: 2 } },
+      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
+      handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
+    });
+    if (chartType === "Candles") {
+      const series = chart.addSeries(CandlestickSeries, { upColor: "#0f9d75", downColor: "#d34b5a", borderVisible: false, wickUpColor: "#0f9d75", wickDownColor: "#d34b5a" });
+      series.setData(bars);
+    } else if (chartType === "Line") {
+      const series = chart.addSeries(LineSeries, { color: "#0f9d75", lineWidth: 2, priceLineVisible: false });
+      series.setData(bars.map((bar) => ({ time: bar.time, value: bar.close })));
+    } else {
+      const series = chart.addSeries(AreaSeries, { lineColor: "#0f9d75", topColor: "rgba(15,157,117,0.22)", bottomColor: "rgba(15,157,117,0.01)", lineWidth: 2, priceLineVisible: false });
+      series.setData(bars.map((bar) => ({ time: bar.time, value: bar.close })));
+    }
+    if (indicators.includes("SMA")) {
+      const sma = chart.addSeries(LineSeries, { color: "#3478c8", lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+      sma.setData(bars.map((bar,index) => ({ time: bar.time, value: bars.slice(Math.max(0,index-19),index+1).reduce((sum,item)=>sum+item.close,0)/Math.min(index+1,20) })));
+    }
+    if (indicators.includes("EMA")) {
+      let ema = bars[0].close;
+      const values = bars.map((bar,index) => { ema = index===0 ? bar.close : bar.close*(2/21)+ema*(19/21); return {time:bar.time,value:ema}; });
+      const emaSeries = chart.addSeries(LineSeries, { color: "#d49a35", lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+      emaSeries.setData(values);
+    }
+    if (indicators.includes("Bollinger Bands")) {
+      const upper = chart.addSeries(LineSeries, { color: "#9b7ac8", lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+      const lower = chart.addSeries(LineSeries, { color: "#9b7ac8", lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+      const bands = bars.map((bar,index) => { const windowBars=bars.slice(Math.max(0,index-19),index+1); const mean=windowBars.reduce((sum,item)=>sum+item.close,0)/windowBars.length; const variance=windowBars.reduce((sum,item)=>sum+Math.pow(item.close-mean,2),0)/windowBars.length; const deviation=2*Math.sqrt(variance); return {time:bar.time,upper:mean+deviation,lower:mean-deviation}; });
+      upper.setData(bands.map((item)=>({time:item.time,value:item.upper})));
+      lower.setData(bands.map((item)=>({time:item.time,value:item.lower})));
+    }
+    chart.timeScale().fitContent();
+    const resize = () => chart.applyOptions({ width: Math.max(320, container.clientWidth), height: Math.max(280, container.clientHeight || 340) });
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
+    observer?.observe(container);
+    window.addEventListener("resize", resize);
+    return () => { observer?.disconnect(); window.removeEventListener("resize", resize); chart.remove(); };
+  }, [bars, chartType, indicators]);
+  return <div className="market-lightweight-chart" ref={containerRef} role="img" aria-label={"Illustrative " + chartType.toLowerCase() + " chart for " + formatSymbol(instrument.symbol) + ". Sample data only, not live market data."} />;
+}
+function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, watched, onToggleWatch }: { instrument: Instrument; onExpand: () => void; expanded: boolean; onSelectInstrument: (symbol: string) => void; watched: boolean; onToggleWatch: () => void }) {
+  const [timeframe, setTimeframe] = useState("1H"), [chartType, setChartType] = useState("Candles"), [indicators, setIndicators] = useState<string[]>([]);
   const timeframes = ["1m", "5m", "15m", "30m", "1H", "4H", "1D", "1W", "1M"];
-  const availableIndicators = ["SMA", "EMA", "RSI", "MACD", "Bollinger Bands"];
+  const availableIndicators = ["SMA", "EMA", "Bollinger Bands"];
   return (
     <section className={expanded ? "market-chart-workspace is-expanded" : "market-chart-workspace"}>
       <div className="market-chart-toolbar">
-        <div className="market-chart-symbol">
-          <InstrumentMark instrument={instrument} />
-          <div><strong>{formatSymbol(instrument.symbol)}</strong><small>{instrument.name}</small></div>
+        <div className="market-chart-symbol"><InstrumentMark instrument={instrument} /><div><strong>{formatSymbol(instrument.symbol)}</strong><small>{instrument.name}</small></div>
+          <button type="button" className={watched ? "market-star-button is-active" : "market-star-button"} onClick={onToggleWatch} aria-pressed={watched} aria-label={watched ? "Remove from watchlist" : "Add to watchlist"} title={watched ? "Remove from watchlist" : "Add to watchlist"}>{watched ? "★" : "☆"}</button>
         </div>
-        <div className="market-chart-toolbar-actions">
-          <span className="market-data-state"><i /> No live feed</span>
-          <button type="button" className="market-chart-expand" onClick={onExpand}>{expanded ? "Exit full screen" : "Expand chart"} <span>⛶</span></button>
-        </div>
+        <div className="market-chart-toolbar-actions"><span className="market-data-state"><i /> Sample preview · Not live</span><button type="button" className="market-chart-expand" onClick={onExpand}>{expanded ? "Exit chart" : "Landscape chart"} <span>⛶</span></button></div>
       </div>
-      <div className="market-chart-quote-strip">
-        <div><small>LAST PRICE</small><strong>—</strong></div>
-        <div><small>24H CHANGE</small><strong>—</strong></div>
-        <div><small>24H HIGH</small><strong>—</strong></div>
-        <div><small>24H LOW</small><strong>—</strong></div>
-        <div><small>VOLUME</small><strong>—</strong></div>
-      </div>
+      <div className="market-chart-quote-strip"><div><small>LAST PRICE</small><strong>—</strong></div><div><small>24H CHANGE</small><strong>—</strong></div><div><small>24H HIGH</small><strong>—</strong></div><div><small>24H LOW</small><strong>—</strong></div><div><small>VOLUME</small><strong>—</strong></div></div>
       <div className="market-chart-controls">
-        <div className="market-timeframes" aria-label="Chart timeframe">
-          {timeframes.map((item) => <button key={item} type="button" className={timeframe === item ? "active" : ""} aria-pressed={timeframe === item} onClick={() => setTimeframe(item)}>{item}</button>)}
-        </div>
-        <div className="market-chart-types">
-          {["Candles", "Line", "Area"].map((item) => <button key={item} type="button" className={chartType === item ? "active" : ""} onClick={() => setChartType(item)}>{item}</button>)}
-        </div>
+        <div className="market-timeframes" aria-label="Chart timeframe">{timeframes.map((item) => <button key={item} type="button" className={timeframe === item ? "active" : ""} aria-pressed={timeframe === item} onClick={() => setTimeframe(item)}>{item}</button>)}</div>
+        <div className="market-chart-types">{["Candles", "Line", "Area"].map((item) => <button key={item} type="button" className={chartType === item ? "active" : ""} aria-pressed={chartType===item} onClick={() => setChartType(item)}>{item}</button>)}</div>
       </div>
-      <div className="market-chart-canvas">
-        <div className="market-chart-preview-label"><span>ILLUSTRATIVE PREVIEW</span><span>Not live market data</span></div>
-        {chartType === "Candles" ? <CandlePreview timeframe={timeframe} /> : (
-          <div className="market-non-candle-preview">
-            <span>{chartType} chart preview</span>
-            <p>Chart style controls are ready. Real historical data will populate this view after integration.</p>
-          </div>
-        )}
-        <div className="market-chart-bottom-axis"><span>Earlier</span><span>Time →</span><span>Latest</span></div>
-      </div>
-      <div className="market-indicator-row">
-        <span>Indicators</span>
-        {availableIndicators.map((item) => <button type="button" key={item} className={indicators.includes(item) ? "active" : ""} aria-pressed={indicators.includes(item)}
-          onClick={() => setIndicators((current) => current.includes(item) ? current.filter((value) => value !== item) : [...current, item])}>{item}</button>)}
-      </div>
-      <div className="market-chart-footer-note">
-        <span>OHLC: — / — / — / —</span><span>Data connection not configured</span>
-      </div>
-      <div className="market-chart-mobile-help">For a wider chart, rotate your phone to landscape. Use Expand chart for a focused full-screen workspace.</div>
-      <div className="market-chart-quick-pairs">
-        <label htmlFor="market-chart-pair">Switch instrument</label>
-        <select id="market-chart-pair" value={instrument.symbol} onChange={(event) => onSelectInstrument(event.target.value)}>
-          {instruments.map((item) => <option key={item.symbol} value={item.symbol}>{formatSymbol(item.symbol)} · {item.category}</option>)}
-        </select>
-      </div>
+      <div className="market-chart-canvas"><div className="market-chart-preview-label"><span>ILLUSTRATIVE SAMPLE</span><span>Not live market data</span></div><ChartCanvas instrument={instrument} timeframe={timeframe} chartType={chartType} indicators={indicators} /></div>
+      <div className="market-indicator-row"><span>Overlays</span>{availableIndicators.map((item) => <button type="button" key={item} className={indicators.includes(item) ? "active" : ""} aria-pressed={indicators.includes(item)} onClick={() => setIndicators((current) => current.includes(item) ? current.filter((value) => value !== item) : [...current, item])}>{item}</button>)}</div>
+      <div className="market-chart-footer-note"><span>Sample OHLC preview only</span><span>Data connection not configured</span></div>
+      <div className="market-chart-mobile-help">For the widest chart, rotate your phone to landscape. Use Landscape chart to expand the workspace; your browser may ask permission to lock orientation.</div>
+      <div className="market-chart-quick-pairs"><label htmlFor="market-chart-pair">Switch instrument</label><select id="market-chart-pair" value={instrument.symbol} onChange={(event) => onSelectInstrument(event.target.value)}>{instruments.map((item) => <option key={item.symbol} value={item.symbol}>{formatSymbol(item.symbol)} · {item.category}</option>)}</select></div>
     </section>
   );
 }
@@ -214,7 +267,8 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
   const selectedInstrument = instruments.find((item) => item.symbol === (symbol || activeInstrument)) || instruments[1];
 
   useEffect(() => {
-    window.localStorage.setItem("yemzy-edge-watchlists:" + userId, JSON.stringify(watchlists));
+    try { window.localStorage.setItem("yemzy-edge-watchlists:" + userId, JSON.stringify(watchlists)); }
+    catch { /* Keep the current session usable when browser storage is unavailable. */ }
   }, [watchlists, userId]);
 
   useEffect(() => {
@@ -223,9 +277,17 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
 
   useEffect(() => {
     if (!expanded) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setExpanded(false); };
+    const orientation = window.screen.orientation as ScreenOrientation & { unlock?: () => void };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { setExpanded(false); orientation.unlock?.(); } };
+    const onFullscreenChange = () => { if (!document.fullscreenElement) { setExpanded(false); orientation.unlock?.(); } };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+      document.body.style.overflow = "";
+    };
   }, [expanded]);
 
   const filtered = useMemo(() => {
@@ -233,7 +295,7 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
     const source = page === "watchlist" ? instruments.filter((item) => activeList.includes(item.symbol)) : instruments;
     return source.filter((item) => (category === "All" || item.category === category) &&
       (!term || item.symbol.toLowerCase().includes(term) || item.name.toLowerCase().includes(term) || item.category.toLowerCase().includes(term)))
-      .sort((a, b) => sort === "symbol" ? a.symbol.localeCompare(b.symbol) : a.name.localeCompare(b.name));
+      .sort((a, b) => sort === "symbol" ? a.symbol.localeCompare(b.symbol) : sort === "category" ? a.category.localeCompare(b.category) || a.name.localeCompare(b.name) : a.name.localeCompare(b.name));
   }, [category, query, sort, page, activeList]);
 
   function toggleWatch(symbolToToggle: string) {
@@ -244,6 +306,15 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
         : [...currentList, symbolToToggle];
       return { ...current, lists: { ...current.lists, [current.active]: nextList } };
     });
+  }
+
+  function deleteActiveWatchlist() {
+    const names = Object.keys(watchlists.lists);
+    if (names.length <= 1) return;
+    const nextName = names.find((name) => name !== watchlists.active) || names[0];
+    const nextLists = { ...watchlists.lists };
+    delete nextLists[watchlists.active];
+    setWatchlists({ active: nextName, lists: nextLists });
   }
 
   function openInstrument(instrumentSymbol: string) {
@@ -272,15 +343,18 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
       if (document.fullscreenElement) await document.exitFullscreen().catch(() => undefined);
       return;
     }
-    const element = document.querySelector(".market-chart-workspace");
-    if (!element || !element.requestFullscreen) return;
-    try {
-      await element.requestFullscreen();
-      setExpanded(true);
-      if (orientation.lock) await orientation.lock("landscape").catch(() => undefined);
-    } catch {
-      setExpanded(false);
+    const element = document.querySelector(".market-chart-workspace") as HTMLElement | null;
+    if (!element) return;
+    if (element.requestFullscreen) {
+      try {
+        await element.requestFullscreen();
+        setExpanded(true);
+        if (orientation.lock) await orientation.lock("landscape").catch(() => undefined);
+        return;
+      } catch { /* Use the CSS full-screen fallback below. */ }
     }
+    setExpanded(true);
+    if (orientation.lock) await orientation.lock("landscape").catch(() => undefined);
   }
 
   const chartSymbol = page === "instrument" ? (symbol || activeInstrument) : activeInstrument;
@@ -290,7 +364,10 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
     <section className="market-workspace">
       <div className="market-page-heading">
         <div><span className="section-kicker">YEMZY EDGE / MARKET</span><h1>Market</h1><p>Discover instruments, follow your watchlists and explore the markets.</p></div>
-        <div className="market-connection-pill"><i /> Market data not connected</div>
+        <form className="market-global-search" onSubmit={(event) => { event.preventDefault(); const term = query.trim().toLowerCase(); if (!term) return; const match = instruments.find((item) => item.symbol.toLowerCase() === term || formatSymbol(item.symbol).toLowerCase() === term || item.name.toLowerCase().includes(term)); if (match) openInstrument(match.symbol); else { setCategory("All"); goTo("instruments"); } }}>
+          <span aria-hidden="true">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search all markets" placeholder="Search any market or symbol…" /><button type="submit">Search</button>
+        </form>
+        <div className="market-connection-pill"><i /> Demo layout · No live data</div>
       </div>
       <div className="market-layout">
         <nav className="market-section-nav" aria-label="Market navigation">
@@ -350,14 +427,16 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
               </div>
               {page === "watchlist" && (
                 <div className="market-watchlist-controls">
-                  <label>Watchlist <select value={watchlists.active} onChange={(event) => setWatchlists((current) => ({ ...current, active: event.target.value }))}>{Object.keys(watchlists.lists).map((name) => <option key={name}>{name}</option>)}</select></label>
+                  <label>Watchlist <select value={watchlists.active} onChange={(event) => setWatchlists((current) => ({ ...current, active: event.target.value }))}>{Object.keys(watchlists.lists).map((name) => <option key={name}>{name}</option>)}</select><span className="market-watchlist-count">{activeList.length} instruments</span></label>
+                  {Object.keys(watchlists.lists).length > 1 && <button type="button" className="market-delete-list" onClick={deleteActiveWatchlist}>Delete this list</button>}
                   {showNewList && <form onSubmit={(event) => { event.preventDefault(); createWatchlist(); }}><input value={newListName} onChange={(event) => setNewListName(event.target.value)} placeholder="Name your watchlist" maxLength={32} /><button type="submit" disabled={!newListName.trim()}>Create list</button></form>}
                 </div>
+                <p className="market-directory-footnote">Watchlists are saved on this device for now. Account-wide sync can be added with the future backend connection.</p>
               )}
               <div className="market-directory-tools">
                 <label className="market-search-box"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search symbols, instruments or markets…" /></label>
                 <select aria-label="Filter by market category" value={category} onChange={(event) => setCategory(event.target.value as "All" | MarketCategory)}>{categories.map((item) => <option key={item}>{item}</option>)}</select>
-                <select aria-label="Sort instruments" value={sort} onChange={(event) => setSort(event.target.value)}><option value="name">Sort: Name</option><option value="symbol">Sort: Symbol</option></select>
+                <select aria-label="Sort instruments" value={sort} onChange={(event) => setSort(event.target.value)}><option value="name">Sort: Name</option><option value="symbol">Sort: Symbol</option><option value="category">Sort: Asset class</option></select>
               </div>
               <div className="market-category-pills">{categories.map((item) => <button type="button" key={item} className={category === item ? "active" : ""} onClick={() => setCategory(item)}>{item}</button>)}</div>
               <div className="market-table-head"><span>Instrument</span><span>Asset class</span><span>Last price</span><span>24h change</span><span aria-label="Watchlist action">★</span></div>
@@ -375,7 +454,7 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
         <div className="market-chart-page">
           <div className="market-chart-page-heading"><div><span className="section-kicker">CHART WORKSPACE</span><h2>{page === "instrument" ? formatSymbol(chartInstrument.symbol) : "Explore price charts"}</h2><p>Chart controls are prepared for a future licensed market-data connection.</p></div>
             <button type="button" onClick={() => goTo("instruments")}>Find an instrument</button></div>
-          <ChartWorkspace instrument={chartInstrument} expanded={expanded} onExpand={toggleExpanded} onSelectInstrument={openInstrument} />
+          <ChartWorkspace instrument={chartInstrument} expanded={expanded} onExpand={toggleExpanded} onSelectInstrument={openInstrument} watched={activeList.includes(chartInstrument.symbol)} onToggleWatch={() => toggleWatch(chartInstrument.symbol)} />
         </div>
       )}
 
@@ -393,7 +472,7 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
               ["AI-assisted research", "Evidence-linked explanations, never guaranteed signals."],
             ].map(([title, description]) => <article className="market-analysis-card" key={title}><span>◇</span><strong>{title}</strong><p>{description}</p><small>Prepared for future data connection</small></article>)}
           </div>
-          <div className="market-analysis-disclaimer"><strong>{analysisTab} workspace</strong><p>Analysis tools will only produce market-specific results after verified data sources are connected. No signals or predictions are being generated in this frontend preview.</p></div>
+          <div className="market-analysis-disclaimer"><strong>{analysisTab} workspace</strong><p>{analysisTab === "Technical" ? "Chart patterns, market structure, support and resistance, indicators and multi-timeframe context will be built from verified historical candles." : analysisTab === "Fundamental" ? "Economic releases, central-bank decisions, company results and commodity fundamentals will be shown with their source and publication time." : analysisTab === "Sentiment" ? "Positioning, sentiment indicators and community measures will be displayed only when a credible source and methodology are available." : "Market headlines will include publisher, publication time, affected instruments and a direct source link."} No signals or predictions are being generated in this frontend preview.</p></div>
         </section>
       )}
 
