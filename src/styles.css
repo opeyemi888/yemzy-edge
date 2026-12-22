@@ -866,3 +866,90 @@ button { cursor: pointer; }
   .trade-save-choice { padding: 22px 17px; border-radius: 15px; }
   .trade-save-choice h2 { font-size: 18px; }
 }
+
+
+/* YEMZY EDGE trading calendar */
+.edge-calendar { width: 100%; margin-top: 28px; }
+.edge-calendar-heading,.edge-calendar-month-head,.edge-calendar-selected-head { display:flex;align-items:center;justify-content:space-between;gap:18px; }
+.edge-calendar-heading { margin-bottom:22px; }
+.edge-calendar-heading h2 { margin:8px 0 6px;color:#1d1d32;font:800 clamp(22px,2.8vw,29px)/1.2 Manrope,sans-serif;letter-spacing:-.045em; }
+.edge-calendar-heading p { margin:0;color:var(--muted);font-size:12px;line-height:1.6; }
+.edge-calendar-stats { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px; }
+.edge-calendar-stat { min-width:0;padding:16px 17px;border:1px solid #e8e9f2;border-radius:12px;background:#fff;display:flex;flex-direction:column;gap:7px; }
+.edge-calendar-stat>span { color:#77798d;font-size:10px;font-weight:600; }
+.edge-calendar-stat strong { color:#25205b;font:800 25px/1.1 Manrope,sans-serif; }
+.edge-calendar-stat small { color:#999aaa;font-size:9px; }
+.edge-calendar-stat.is-positive strong { color:#16845e; }
+.edge-calendar-stat.is-negative strong { color:#c53f4b; }
+.edge-calendar-panel { padding:20px;border:1px solid #e8e9f2;border-radius:14px;background:#fff; }
+.edge-calendar-month-head { margin-bottom:17px; }
+.edge-calendar-month-head h3,.edge-calendar-selected-head h3 { margin:6px 0 0;color:#25243b;font:800 20px/1.2 Manrope,sans-serif;letter-spacing:-.035em; }
+.edge-calendar-month-actions { display:flex;align-items:center;gap:7px; }
+.edge-calendar-month-actions button { min-width:36px;height:35px;border:1px solid #e7e8f0;border-radius:8px;background:#fff;color:#34334d;font-size:20px; }
+.edge-calendar-month-actions .edge-calendar-today { padding:0 12px;font-size:10px;font-weight:700; }
+.edge-calendar-month-total { display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:13px 14px;border-radius:9px;background:#f7f7fc;margin-bottom:15px; }
+.edge-calendar-month-total>span:first-child { color:#77798d;font-size:10px;font-weight:700; }
+.edge-calendar-month-total>small { flex-basis:100%;color:#a16a22;font-size:9px; }
+.edge-calendar-totals { display:inline-flex;flex-wrap:wrap;gap:7px 12px;align-items:center; }
+.edge-calendar-totals>span { font-size:11px;font-weight:800; }
+.edge-calendar-totals .is-profit,.edge-calendar-trade-result.is-profit { color:#16845e; }
+.edge-calendar-totals .is-loss,.edge-calendar-trade-result.is-loss { color:#c53f4b; }
+.edge-calendar-totals .is-flat { color:#77798d; }
+.edge-calendar-totals.is-compact { display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin-top:5px; }
+.edge-calendar-totals.is-compact>span { font-size:8px;line-height:1.3; }
+.edge-calendar-no-result { color:#9a9baa;font-size:10px; }
+.edge-calendar-legend { display:flex;flex-wrap:wrap;gap:13px;margin:0 0 13px; }
+.edge-calendar-legend span { display:inline-flex;align-items:center;gap:6px;color:#77798d;font-size:9px; }
+.edge-calendar-legend i { width:8px;height:8px;border-radius:3px;background:#b8c2d1; }
+.edge-calendar-legend i.is-win { background:#20a575; }.edge-calendar-legend i.is-loss { background:#d84d5a; }.edge-calendar-legend i.is-open { background:#548bd8; }
+.edge-calendar-grid { display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px; }
+.edge-calendar-weekday { padding:5px 0 8px;color:#9899a9;text-align:center;font-size:9px;font-weight:800;letter-spacing:.05em; }
+.edge-calendar-empty { min-height:104px; }
+.edge-calendar-day { min-width:0;min-height:104px;padding:9px 8px;border:1px solid #ececf3;border-radius:9px;background:#fff;color:#33334a;display:flex;flex-direction:column;align-items:flex-start;text-align:left;overflow:hidden; }
+.edge-calendar-day:hover { border-color:#9a96e7; }
+.edge-calendar-day.is-win { border-color:#bde9d8;background:#f0fbf6; }
+.edge-calendar-day.is-loss { border-color:#f2c7cb;background:#fff3f4; }
+.edge-calendar-day.is-mixed { border-color:#f0ddb4;background:#fffaf0; }
+.edge-calendar-day.is-open { border-color:#c8daf4;background:#f5f9ff; }
+.edge-calendar-day.is-flat { background:#f7f7fa; }
+.edge-calendar-day.is-selected { outline:2px solid #625bdb;outline-offset:1px; }
+.edge-calendar-day.is-today .edge-calendar-day-number { width:23px;height:23px;display:grid;place-items:center;border-radius:50%;background:#25205b;color:#fff; }
+.edge-calendar-day-number { color:#323249;font-size:11px;font-weight:800; }
+.edge-calendar-count,.edge-calendar-opened { margin-top:6px;color:#6d6e80;font-size:8px;font-weight:700; }
+.edge-calendar-opened { margin-top:3px;color:#4777b8; }
+.edge-calendar-dash { margin-top:auto;color:#c3c4cf;font-size:11px; }
+.edge-calendar-state { min-height:150px;display:flex;align-items:center;justify-content:center;gap:12px;color:#85869a;font-size:11px;text-align:center; }
+.edge-calendar-state.is-error { flex-direction:column;color:#b43f4a; }
+.edge-calendar-state button { border:1px solid #e2c0c4;border-radius:7px;padding:8px 13px;background:#fff;color:#a83240;font-size:10px;font-weight:700; }
+.edge-calendar-selected { margin-top:18px; }
+.edge-calendar-selected-head { padding-bottom:15px;border-bottom:1px solid #eeeef4; }
+.edge-calendar-selected-head>span { color:#85869a;font-size:10px; }
+.edge-calendar-no-day { min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center; }
+.edge-calendar-no-day>span { color:#aaa7df;font-size:26px; }
+.edge-calendar-no-day strong { margin-top:9px;color:#44445a;font-size:12px; }
+.edge-calendar-no-day p { max-width:320px;margin:6px 0 0;color:#9293a3;font-size:10px;line-height:1.6; }
+.edge-calendar-trades { display:flex;flex-direction:column; }
+.edge-calendar-trade { width:100%;min-width:0;padding:14px 3px;border:0;border-bottom:1px solid #f0f0f5;background:#fff;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(110px,.8fr) minmax(100px,.7fr) 16px;align-items:center;gap:12px;text-align:left; }
+.edge-calendar-trade:last-child { border-bottom:0; }
+.edge-calendar-trade-main { min-width:0;display:flex;flex-direction:column;gap:4px; }
+.edge-calendar-trade-main strong { color:#28283f;font-size:11px; }
+.edge-calendar-trade-main small { color:#9293a3;font-size:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.edge-calendar-trade-status { color:#77798d;font-size:9px; }
+.edge-calendar-trade-result { color:#77798d;font-size:10px;text-align:right; }
+.edge-calendar-arrow { color:#aaa9bd;font-size:18px;text-align:right; }
+.edge-calendar-footnote { margin:12px 2px 0;color:#9a9baa;font-size:9px;line-height:1.6; }
+@media(max-width:760px) {
+ .edge-calendar-stats { grid-template-columns:repeat(2,minmax(0,1fr));gap:9px; }
+ .edge-calendar-stat { padding:13px; }.edge-calendar-stat strong { font-size:22px; }
+ .edge-calendar-panel { padding:13px; }.edge-calendar-grid { gap:4px; }
+ .edge-calendar-day,.edge-calendar-empty { min-height:82px; }.edge-calendar-day { padding:7px 5px;border-radius:7px; }
+ .edge-calendar-day-number { font-size:10px; }.edge-calendar-count,.edge-calendar-opened { font-size:7px; }
+ .edge-calendar-trade { grid-template-columns:minmax(0,1fr) minmax(85px,.65fr);gap:8px; }
+ .edge-calendar-trade-status { grid-column:1;grid-row:2; }.edge-calendar-trade-result { grid-column:2;grid-row:1/span 2; }.edge-calendar-arrow { display:none; }
+}
+@media(max-width:420px) {
+ .edge-calendar-heading { align-items:flex-start; }.edge-calendar-heading .journal-primary-button { white-space:nowrap;padding:10px 11px;font-size:10px; }
+ .edge-calendar-month-head h3,.edge-calendar-selected-head h3 { font-size:17px; }
+ .edge-calendar-day,.edge-calendar-empty { min-height:72px; }.edge-calendar-day { padding:6px 4px; }
+ .edge-calendar-count,.edge-calendar-opened { font-size:6.5px; }.edge-calendar-totals.is-compact>span { font-size:7px; }
+}

@@ -4,6 +4,7 @@ import { supabase } from "./lib/supabase";
 import EdgeBrand from "./components/EdgeBrand";
 import AddTradeJournal from "./components/AddTradeJournal";
 import TradeHistory from "./components/TradeHistory";
+import TradingCalendar from "./components/TradingCalendar";
 
 type AuthMode = "login" | "signup" | "recovery";
 type Section = "Home" | "Markets" | "Plans" | "Journal" | "More";
@@ -107,7 +108,7 @@ function JournalWorkspace({ page, onNavigate, onBack }: {
   const [editingTradeId, setEditingTradeId] = useState<string | null>(null);
   const cards: { key: JournalPageKey; icon: string; title: string; description: string; status: string }[] = [
     { key: "add", icon: "+", title: "Add Journal", description: "Record a trade, explain your decisions and learn from the experience.", status: "Start a journal entry" },
-    { key: "calendar", icon: "▦", title: "Trading Calendar", description: "See your daily trading outcomes in a clear calendar.", status: "Coming soon" },
+    { key: "calendar", icon: "▦", title: "Trading Calendar", description: "See your daily trading outcomes in a clear calendar.", status: "Open calendar" },
     { key: "history", icon: "↺", title: "Trade History", description: "Find, filter and revisit your recorded trades.", status: "Open trade history" },
     { key: "reviews", icon: "✎", title: "Trade Reviews", description: "Revisit your execution, mistakes and lessons learned.", status: "Coming soon" },
     { key: "integrations", icon: "⇄", title: "Broker Integrations", description: "Connect supported brokers and exchanges in a future release.", status: "Planned for later" },
@@ -127,6 +128,8 @@ function JournalWorkspace({ page, onNavigate, onBack }: {
           : selected?.description || "This journal workspace is being prepared."}</p>
         {isAdd ? (
           <AddTradeJournal tradeId={editingTradeId} onBack={() => { setEditingTradeId(null); onBack(); }} />
+        ) : page === "calendar" ? (
+          <TradingCalendar onAdd={() => { setEditingTradeId(null); onNavigate("add"); }} onEdit={(id) => { setEditingTradeId(id); onNavigate("add"); }} />
         ) : page === "history" ? (
           <TradeHistory onAdd={() => { setEditingTradeId(null); onNavigate("add"); }} onEdit={(id) => { setEditingTradeId(id); onNavigate("add"); }} />
         ) : (
