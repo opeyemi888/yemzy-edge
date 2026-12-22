@@ -7,7 +7,7 @@ type TradeRow = {
   market: string;
   direction: string;
   status: string;
-  opened_at: string;
+  opened_at: string | null;
   net_result: number | string | null;
   result_currency: string | null;
   account_currency: string;
@@ -26,8 +26,8 @@ export default function TradeHistory({ onAdd, onEdit }: { onAdd: () => void; onE
       setError("");
       const { data, error: queryError } = await supabase
         .from("trading_journal_trades")
-        .select("id,instrument,market,direction,status,opened_at,net_result,result_currency,account_currency,account_name")
-        .order("opened_at", { ascending: false });
+        .select("id,instrument,market,direction,status,opened_at,net_result,result_currency,account_currency,account_name,updated_at")
+        .order("updated_at", { ascending: false });
       if (!active) return;
       if (queryError) setError("Your trade history could not be loaded. Please refresh and try again.");
       else setTrades((data || []) as TradeRow[]);
