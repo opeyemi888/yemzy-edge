@@ -112,7 +112,8 @@ function AddTradeJournal({ onBack, tradeId }: { onBack: () => void; tradeId?: st
       const [entryResult, exitResult, mistakeResult, screenshotResult] = await Promise.all([
         supabase.from("trading_journal_entries").select("price,quantity,entered_at,entry_fee").eq("trade_id", tradeId).order("entered_at", { ascending: true }),
         supabase.from("trading_journal_exits").select("price,quantity,exited_at,gross_result,fees,net_result").eq("trade_id", tradeId).order("exited_at", { ascending: true }),
-        supabase.from("trading_journal_mistakes").select("mistake_type").eq("trade_id", tradeId)
+        supabase.from("trading_journal_mistakes").select("mistake_type").eq("trade_id", tradeId),
+        supabase.from("trading_journal_screenshots").select("id,timeframe_role,storage_path,original_filename").eq("trade_id", tradeId)
       ]);
       if (!active) return;
       const loadError = entryResult.error || exitResult.error || mistakeResult.error || screenshotResult.error;
