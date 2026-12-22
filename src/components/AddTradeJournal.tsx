@@ -54,7 +54,7 @@ const numeric = (value: string) => {
 };
 const dateValue = (value: string) => value ? new Date(value).toISOString() : null;
 
-function AddTradeJournal({ onBack, tradeId, onSaved }: { onBack: () => void; tradeId?: string | null; onSaved?: () => void }) {
+function AddTradeJournal({ onBack, tradeId }: { onBack: () => void; tradeId?: string | null }) {
   const [answers, setAnswers] = useState<Answers>({ status: "Open", accountCurrency: "USD" });
   const [activeSection, setActiveSection] = useState("basics");
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
@@ -363,7 +363,6 @@ function AddTradeJournal({ onBack, tradeId, onSaved }: { onBack: () => void; tra
 
       setSaveNotice((asDraft ? "Draft saved successfully. You can continue editing it anytime from Trade History." : "Trade saved successfully to your Trading Journal.")
         + (uploadWarnings.length ? " Some screenshots could not be attached: " + uploadWarnings.join(", ") + "." : ""));
-      onSaved?.();
     } catch (error) {
       if (createdTradeId && !updatingExisting) {
         await supabase.from("trading_journal_trades").delete().eq("id", createdTradeId);
@@ -373,8 +372,6 @@ function AddTradeJournal({ onBack, tradeId, onSaved }: { onBack: () => void; tra
       setSaving(false);
     }
   }
-
-  if (!editingLoaded) return <div className="trade-history-empty">Loading your saved journal entry…</div>;
 
   if (!editingLoaded) return <div className="trade-history-empty">Loading your saved journal entry…</div>;
 
