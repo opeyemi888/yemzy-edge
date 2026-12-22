@@ -43,6 +43,7 @@ function AddTradeJournal({ onBack }: { onBack: () => void }) {
   const [answers, setAnswers] = useState<Answers>({ status: "Open" });
   const [showPreview, setShowPreview] = useState(false);
   const [activeSection, setActiveSection] = useState("basics");
+  const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [screenshots, setScreenshots] = useState<Record<string, string>>({});
 
   const set = (key: string, value: string) => {
@@ -58,14 +59,16 @@ function AddTradeJournal({ onBack }: { onBack: () => void }) {
     </label>
   );
   const select = (key: string, label: string, options: string[], explanation?: string): ReactNode => (
-    <label className="trade-field" key={key}>
+    <div className="trade-field trade-custom-select" key={key}>
       <span>{label}</span>
       {explanation && <small>{explanation}</small>}
-      <select value={value(key)} onChange={(event) => set(key, event.target.value)}>
-        <option value="">Select an answer</option>
-        {options.map((option) => <option key={option} value={option}>{option}</option>)}
-      </select>
-    </label>
+      <button type="button" className={openDropdown === key ? "trade-select-trigger is-open" : "trade-select-trigger"} aria-expanded={openDropdown === key} onClick={() => setOpenDropdown((current) => current === key ? null : key)}>
+        <span className={value(key) ? "has-value" : ""}>{value(key) || "Choose an answer"}</span><i>⌄</i>
+      </button>
+      {openDropdown === key && <div className="trade-select-options" role="listbox">
+        {options.map((option) => <button type="button" role="option" aria-selected={value(key) === option} key={option} onClick={() => { set(key, option); setOpenDropdown(null); }}>{option}{value(key) === option && <b>✓</b>}</button>)}
+      </div>}
+    </div>
   );
   const area = (key: string, label: string, explanation?: string, placeholder = ""): ReactNode => (
     <label className="trade-field trade-field-wide" key={key}>
