@@ -147,8 +147,12 @@ function AddTradeJournal({ onBack }: { onBack: () => void }) {
     try {
       const { data: authData, error: authError } = await supabase.auth.getUser();
       if (authError || !authData.user) throw new Error("Please sign in again before saving this trade.");
-      if (!value("openedAt")) throw new Error("Please enter the trade entry date and time.");
-      if (isClosed && !value("closedAt")) throw new Error("Please enter when this trade was fully closed.");
+      if (!value("account").trim()) throw new Error("Please enter the trading account name.");
+      if (!value("market")) throw new Error("Please choose a market.");
+      if (!value("instrument").trim()) throw new Error("Please enter the instrument or symbol.");
+      if (!value("direction")) throw new Error("Please choose Long / Buy or Short / Sell.");
+      if (!value("openedAt") || Number.isNaN(new Date(value("openedAt")).getTime())) throw new Error("Please enter a valid trade entry date and time.");
+      if (isClosed && (!value("closedAt") || Number.isNaN(new Date(value("closedAt")).getTime()))) throw new Error("Please enter a valid time when this trade was fully closed.");
       const userId = authData.user.id;
       const plannedPercent = numeric(value("plannedRiskPercent")) ?? calculations.plannedPercent;
       const actualPercent = numeric(value("actualRiskPercent")) ?? calculations.actualPercent;
