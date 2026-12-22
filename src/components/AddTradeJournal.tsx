@@ -224,6 +224,7 @@ function AddTradeJournal({ onBack, tradeId, onSaved }: { onBack: () => void; tra
         if (!value("market")) throw new Error("Please choose a market.");
         if (!value("instrument").trim()) throw new Error("Please enter the instrument or symbol.");
         if (!value("direction")) throw new Error("Please choose Long / Buy or Short / Sell.");
+        if (!["Open", "Closed"].includes(value("status"))) throw new Error("Choose whether this is an Open or Closed trade before saving it as a completed trade.");
         if (!value("openedAt") || Number.isNaN(new Date(value("openedAt")).getTime())) throw new Error("Please enter a valid trade entry date and time.");
         if (isClosed && (!value("closedAt") || Number.isNaN(new Date(value("closedAt")).getTime()))) throw new Error("Please enter a valid time when this trade was fully closed.");
       }
@@ -251,7 +252,7 @@ function AddTradeJournal({ onBack, tradeId, onSaved }: { onBack: () => void; tra
         market: value("market"),
         instrument: value("instrument").trim().toUpperCase(),
         direction: value("direction"),
-        status: asDraft ? "Draft" : value("status") === "Draft" ? "Open" : value("status"),
+        status: asDraft ? "Draft" : value("status"),
         opened_at: dateValue(value("openedAt")),
         closed_at: isClosed ? dateValue(value("closedAt")) : null,
         analysis_timeframe: value("timeframe") || null,
