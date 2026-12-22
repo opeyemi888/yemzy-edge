@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { supabase } from "../lib/supabase";
 
 type Answers = Record<string, string>;
@@ -198,12 +198,14 @@ function AddTradeJournal({ onBack, tradeId, onSaved }: { onBack: () => void; tra
     try {
       const { data: authData, error: authError } = await supabase.auth.getUser();
       if (authError || !authData.user) throw new Error("Please sign in again before saving this trade.");
-      if (!value("account").trim()) throw new Error("Please enter the trading account name.");
-      if (!value("market")) throw new Error("Please choose a market.");
-      if (!value("instrument").trim()) throw new Error("Please enter the instrument or symbol.");
-      if (!value("direction")) throw new Error("Please choose Long / Buy or Short / Sell.");
-      if (!value("openedAt") || Number.isNaN(new Date(value("openedAt")).getTime())) throw new Error("Please enter a valid trade entry date and time.");
-      if (isClosed && (!value("closedAt") || Number.isNaN(new Date(value("closedAt")).getTime()))) throw new Error("Please enter a valid time when this trade was fully closed.");
+      if (!asDraft) {
+        if (!value("account").trim()) throw new Error("Please enter the trading account name.");
+        if (!value("market")) throw new Error("Please choose a market.");
+        if (!value("instrument").trim()) throw new Error("Please enter the instrument or symbol.");
+        if (!value("direction")) throw new Error("Please choose Long / Buy or Short / Sell.");
+        if (!value("openedAt") || Number.isNaN(new Date(value("openedAt")).getTime())) throw new Error("Please enter a valid trade entry date and time.");
+        if (isClosed && (!value("closedAt") || Number.isNaN(new Date(value("closedAt")).getTime()))) throw new Error("Please enter a valid time when this trade was fully closed.");
+      }
       const userId = authData.user.id;
       const plannedPercent = numeric(value("plannedRiskPercent")) ?? calculations.plannedPercent;
       const actualPercent = numeric(value("actualRiskPercent")) ?? calculations.actualPercent;
@@ -275,9 +277,14 @@ function AddTradeJournal({ onBack, tradeId, onSaved }: { onBack: () => void; tra
         what_went_well: value("whatWentWell") || null,
         lesson: value("lesson") || null,
         next_time: value("nextTime") || null
-      }).select("id").single();
+      };
+      const saveResult = recordId
+        ? await supabase.from("trading_journal_trades").update(tradePayload).eq("id", recordId).select("id").single()
+        : await supabase.from("trading_journal_trades").insert(tradePayload).select("id").single();
+      const { data: trade, error } = saveResult;
       if (error) throw error;
       createdTradeId = trade.id;
+      setRecordId(trade.id);
 
       const entries: EntryRow[] = [];
       if (value("entryPrice") && value("positionSize")) entries.push({ price: value("entryPrice"), quantity: value("positionSize"), enteredAt: value("openedAt"), fee: "0" });
@@ -335,6 +342,8 @@ function AddTradeJournal({ onBack, tradeId, onSaved }: { onBack: () => void; tra
       setSaving(false);
     }
   }
+
+  if (!editingLoaded) return <div className="trade-history-empty">Loading your saved journal entry…</div>;
 
   return (
     <section className="add-trade-page">
