@@ -1,13 +1,12 @@
-name: Deploy EDGE development preview
+name: Deploy YEMZY EDGE development preview
 
 on:
   push:
     branches:
-      - edge/auth-foundation
+      - development
   workflow_dispatch:
 
 permissions:
-  actions: read
   contents: read
   pages: write
   id-token: write
@@ -20,30 +19,52 @@ jobs:
   build-and-deploy:
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url }}dev/
     runs-on: ubuntu-latest
     steps:
-      - name: Check out development branch
+      - name: Check out development source
         uses: actions/checkout@v4
+        with:
+          ref: development
+          path: dev-src
+
+      - name: Check out current live-site source
+        uses: actions/checkout@v4
+        with:
+          ref: edge/auth-foundation
+          path: root-src
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
-      - name: Install dependencies
-        run: npm install
+      - name: Build current live site (preserve root)
+        working-directory: root-src
+        run: |
+          npm install
+          npm run build
 
-      - name: Build EDGE
-        run: npm run build
+      - name: Build development preview under /dev/
+        working-directory: dev-src
+        run: |
+          npm install
+          npm run build -- --base=/yemzy-edge/dev/
+
+      - name: Assemble both site paths
+        run: |
+          mkdir -p site/dev
+          cp -a root-src/dist/. site/
+          cp -a dev-src/dist/. site/dev/
+          touch site/.nojekyll
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload site artifact
+      - name: Upload combined Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: site
 
       - name: Deploy development preview
         id: deployment
