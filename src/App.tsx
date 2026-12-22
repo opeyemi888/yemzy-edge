@@ -364,7 +364,7 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
                     >
                       <span className="edge-drawer-item-icon">{item.icon}</span>
                       <span>{item.label}</span>
-                      {item.label !== "Home" && item.label !== "Journal" && <small>Coming soon</small>}
+                      {(item.label === "Plans" || item.label === "More") && <small>Coming soon</small>}
                     </button>
                   ))}
                 </nav>
