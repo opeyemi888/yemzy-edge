@@ -72,7 +72,7 @@ function routeFromPath(pathname: string): EdgeRoute {
     : `${import.meta.env.BASE_URL}/`;
   const relativePath = pathname.startsWith(basePath)
     ? pathname.slice(basePath.length)
-    : pathname.replace(/^\\/+/, "");
+    : pathname.replace(/^\/+/, "");
   const segments = relativePath.split("/").filter(Boolean);
   const section = segments[0]?.toLowerCase();
 
@@ -93,7 +93,7 @@ function getInitialPath(): string {
     const basePath = import.meta.env.BASE_URL.endsWith("/")
       ? import.meta.env.BASE_URL
       : `${import.meta.env.BASE_URL}/`;
-    const restoredPath = `${basePath}${fallbackRoute.replace(/^\\/+/, "")}`;
+    const restoredPath = `${basePath}${fallbackRoute.replace(/^\/+/, "")}`;
     window.history.replaceState({}, "", restoredPath);
   }
   return window.location.pathname;
@@ -494,7 +494,7 @@ export default function App() {
     const basePath = import.meta.env.BASE_URL.endsWith("/")
       ? import.meta.env.BASE_URL
       : `${import.meta.env.BASE_URL}/`;
-    const targetPath = path === "/" ? basePath : `${basePath}${path.replace(/^\\/+/, "")}`;
+    const targetPath = path === "/" ? basePath : `${basePath}${path.replace(/^\/+/, "")}`;
     if (window.location.pathname === targetPath) return;
     window.history.pushState({}, "", targetPath);
     setCurrentPath(targetPath);
