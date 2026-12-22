@@ -176,29 +176,94 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
           <div className="topbar-context"><span className="status-dot" /> PERSONAL TRADING WORKSPACE</div>
           <div className="topbar-actions">
             <div className="profile-chip"><span className="profile-avatar">{firstName.slice(0, 1).toUpperCase()}</span><span>{firstName}</span></div>
-            <div className="account-menu-wrap">
-              <button className={menuOpen ? "menu-toggle open" : "menu-toggle"} type="button" aria-label="Open account menu" aria-expanded={menuOpen} aria-controls="account-menu" onClick={() => setMenuOpen((open) => !open)}>
-                <span /><span /><span />
-              </button>
-              {menuOpen && <div className="account-menu" id="account-menu">
-                <div className="account-menu-profile">
-                  <span className="profile-avatar">{firstName.slice(0, 1).toUpperCase()}</span>
-                  <div><strong>{firstName}</strong><small>{session.user.email}</small></div>
-                </div>
-                <div className="account-menu-links">
-                  <button type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}><span>◎</span><span><strong>Account profile</strong><small>Personal account information</small></span></button>
-                  <button type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}><span>⚙</span><span><strong>Settings</strong><small>Workspace preferences</small></span></button>
-                  <button type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}><span>♧</span><span><strong>Notifications</strong><small>Alerts and updates</small></span></button>
-                  <button type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}><span>◇</span><span><strong>Security & privacy</strong><small>Protect your account</small></span></button>
-                  <button type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}><span>?</span><span><strong>Help & support</strong><small>Get help with EDGE</small></span></button>
-                  <button type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}><span>✦</span><span><strong>About YEMZY EDGE</strong><small>Product information</small></span></button>
-                </div>
-                <button className="switch-account-button" type="button" onClick={onLogout}>⇄ <span>Switch account</span></button>
-                <button className="menu-logout-button" type="button" onClick={onLogout}>↗ <span>Log out</span></button>
-              </div>}
-            </div>
+            <button
+              className={menuOpen ? "menu-toggle open" : "menu-toggle"}
+              type="button"
+              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={menuOpen}
+              aria-controls="edge-side-menu"
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              <span /><span /><span />
+            </button>
           </div>
         </header>
+
+        {menuOpen && (
+          <>
+            <button
+              className="edge-drawer-backdrop"
+              type="button"
+              aria-label="Close menu"
+              onClick={() => setMenuOpen(false)}
+            />
+            <aside
+              className="edge-side-drawer"
+              id="edge-side-menu"
+              role="dialog"
+              aria-modal="true"
+              aria-label="YEMZY EDGE menu"
+            >
+              <div className="edge-drawer-header">
+                <div className="edge-drawer-brand">
+                  <EdgeBrand compact />
+                  <div><strong>YEMZY EDGE</strong><small>Your trading workspace</small></div>
+                </div>
+                <button className="edge-drawer-close" type="button" aria-label="Close menu" onClick={() => setMenuOpen(false)}>×</button>
+              </div>
+
+              <div className="edge-drawer-user">
+                <span className="profile-avatar">{firstName.slice(0, 1).toUpperCase()}</span>
+                <div><strong>{firstName}</strong><small>{session.user.email}</small></div>
+              </div>
+
+              <section className="edge-drawer-section">
+                <h2>YOUR WORKSPACE</h2>
+                <nav className="edge-drawer-nav" aria-label="Workspace navigation">
+                  {navigation.map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      className={active === item.label ? "edge-drawer-item active" : "edge-drawer-item"}
+                      onClick={() => { setActive(item.label); setMenuOpen(false); }}
+                    >
+                      <span className="edge-drawer-item-icon">{item.icon}</span>
+                      <span>{item.label}</span>
+                      {item.label !== "Home" && <small>Coming soon</small>}
+                    </button>
+                  ))}
+                </nav>
+              </section>
+
+              <section className="edge-drawer-section">
+                <h2>ACCOUNT &amp; SUPPORT</h2>
+                <button className="edge-drawer-item" type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}>
+                  <span className="edge-drawer-item-icon">◎</span><span>Account profile</span>
+                </button>
+                <button className="edge-drawer-item" type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}>
+                  <span className="edge-drawer-item-icon">⚙</span><span>Settings</span>
+                </button>
+                <button className="edge-drawer-item" type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}>
+                  <span className="edge-drawer-item-icon">♧</span><span>Notifications</span>
+                </button>
+                <button className="edge-drawer-item" type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}>
+                  <span className="edge-drawer-item-icon">◇</span><span>Security &amp; privacy</span>
+                </button>
+                <button className="edge-drawer-item" type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}>
+                  <span className="edge-drawer-item-icon">?</span><span>Help &amp; support</span>
+                </button>
+                <button className="edge-drawer-item" type="button" onClick={() => { setActive("More"); setMenuOpen(false); }}>
+                  <span className="edge-drawer-item-icon">✦</span><span>About YEMZY EDGE</span>
+                </button>
+              </section>
+
+              <div className="edge-drawer-bottom">
+                <button className="edge-drawer-switch" type="button" onClick={onLogout}>⇄ <span>Switch account</span></button>
+                <button className="edge-drawer-logout" type="button" onClick={onLogout}>↗ <span>Log out</span></button>
+              </div>
+            </aside>
+          </>
+        )}
 
         {active === "Home" ? (
           <div className="dashboard-content">
