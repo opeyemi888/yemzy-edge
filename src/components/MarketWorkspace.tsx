@@ -193,8 +193,6 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument }: 
           {instruments.map((item) => <option key={item.symbol} value={item.symbol}>{formatSymbol(item.symbol)} · {item.category}</option>)}
         </select>
       </div>
-        </div>
-      </div>
     </section>
   );
 }
@@ -410,6 +408,8 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
           <div className="market-honesty-note">Events, headlines and session status will be sourced and timestamped. Nothing on this page is fabricated or presented as current information.</div>
         </section>
       )}
+        </div>
+      </div>
     </section>
   );
 }
