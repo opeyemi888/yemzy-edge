@@ -64,6 +64,7 @@ function AddTradeJournal({ onBack, tradeId }: { onBack: () => void; tradeId?: st
   const [extraEntries, setExtraEntries] = useState<EntryRow[]>([]);
   const [partialExits, setPartialExits] = useState<ExitRow[]>([]);
   const [saving, setSaving] = useState(false);
+  const [showSaveChoice, setShowSaveChoice] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [saveNotice, setSaveNotice] = useState("");
   const [recordId, setRecordId] = useState<string | null>(tradeId || null);
@@ -392,7 +393,7 @@ function AddTradeJournal({ onBack, tradeId }: { onBack: () => void; tradeId?: st
           <button type="button" key={id} className={activeSection === id ? "active" : ""} onClick={() => { setActiveSection(id); document.getElementById("trade-section-" + id)?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>{label}</button>
         ))}
       </nav>
-      <form className="add-trade-form" onSubmit={(event) => void saveTrade(event)}>
+      <form className="add-trade-form" noValidate onSubmit={(event) => { event.preventDefault(); setShowSaveChoice(true); }}>
         {section("trade-section-basics","01","Trade details","Identify the account, instrument and basic trade information.",
           <>{field("account","Trading account",explainers.account,"e.g. Exness Live USD", "text", true)}{field("accountCurrency","Account currency","Currency used for this trading account.","USD")}{select("market","Market",choiceSets.market,explainers.market,true)}{field("instrument","Instrument / symbol",explainers.instrument,"e.g. EURUSD, BTCUSDT, NAS100","text",true)}{select("direction","Direction",choiceSets.direction,undefined,true)}{select("status","Trade status",choiceSets.status)}{field("openedAt","Entry date and time","Use the date and time you actually entered the trade.","","datetime-local",true)}{select("timeframe","Analysis timeframe",choiceSets.timeframe,explainers.timeframe)}{select("session","Trading session",choiceSets.session)}{select("entryMethod","How did you enter this trade?",choiceSets.entryMethod,"Choose the entry approach you actually used.")}</>
         )}
@@ -447,9 +448,25 @@ function AddTradeJournal({ onBack, tradeId }: { onBack: () => void; tradeId?: st
         {saveNotice && <div className="trade-preview-panel" role="status"><strong>{saveNotice}</strong><p>Your record is now stored in your private journal.</p><button type="button" className="trade-secondary-button" onClick={onBack}>Return to Trading Journal</button></div>}
         <div className="trade-form-actions">
           <button type="button" className="trade-secondary-button" onClick={onBack}>Exit form</button>
-          <button type="button" className="trade-secondary-button" disabled={saving} onClick={() => void saveTrade(undefined, true)}>{saving ? "Saving…" : "Save draft"}</button>
-          <button type="submit" className="journal-primary-button" disabled={saving || Boolean(saveNotice)}>{saving ? "Saving securely…" : "Save trade to Journal"}</button>
+          <button type="button" className="journal-primary-button" disabled={saving || Boolean(saveNotice)} onClick={() => { setSaveError(""); setSaveNotice(""); setShowSaveChoice(true); }}>{saving ? "Saving securely…" : "Save Trade"}</button>
         </div>
+        {showSaveChoice && <div className="trade-save-choice-backdrop">
+          <section className="trade-save-choice" role="dialog" aria-modal="true" aria-labelledby="trade-save-choice-title">
+            <button type="button" className="trade-save-choice-close" aria-label="Close save options" disabled={saving} onClick={() => setShowSaveChoice(false)}>×</button>
+            <span className="section-kicker">SAVE YOUR JOURNAL</span>
+            <h2 id="trade-save-choice-title">How would you like to save this trade?</h2>
+            <p>Choose whether this is still a work in progress or a trade you want included in your journal records.</p>
+            <button type="button" className="trade-save-option" disabled={saving} onClick={() => { setShowSaveChoice(false); void saveTrade(undefined, true); }}>
+              <strong>Save as Draft</strong>
+              <span>Keep it for later. Drafts stay out of the trading calendar and performance analytics.</span>
+            </button>
+            <button type="button" className="trade-save-option is-permanent" disabled={saving} onClick={() => { setShowSaveChoice(false); void saveTrade(undefined, false); }}>
+              <strong>Save Permanently</strong>
+              <span>Save this as an Open or Closed trade. It becomes part of your recorded trading history.</span>
+            </button>
+            {saving && <p className="trade-save-choice-saving">Saving securely…</p>}
+          </section>
+        </div>}
       </form>
     </section>
   );
