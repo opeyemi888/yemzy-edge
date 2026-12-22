@@ -149,7 +149,7 @@ function InstrumentRow({ instrument, watched, quote, onToggle, onOpen }: {
         </span>
       </button>
       <span className="market-instrument-category">{instrument.category}</span>
-      <span className="market-quote-placeholder"><strong>{quote?.close === null || quote?.close === undefined ? "—" : quote.close.toLocaleString(undefined, { maximumFractionDigits: 8 })}</strong><small>{quote ? quote.currency || "Provider quote" : "Awaiting provider"}</small></span>
+      <span className="market-quote-placeholder"><strong>{quote?.close === null || quote?.close === undefined ? "—" : quote.close.toLocaleString(undefined, { maximumFractionDigits: 8 })}</strong><small>{quote?.provider === "BiQuote" ? (quote.stale ? "Stale · BiQuote" : quote.marketState === "closed" ? "Market closed · BiQuote" : "Indicative · BiQuote") : quote ? quote.currency || "Provider quote" : "Awaiting provider"}</small></span>
       <span className={"market-change-placeholder " + (quote?.percentChange === null || quote?.percentChange === undefined ? "" : quote.percentChange >= 0 ? "market-positive" : "market-negative")}>{quote?.percentChange === null || quote?.percentChange === undefined ? "—" : (quote.percentChange > 0 ? "+" : "") + quote.percentChange.toFixed(2) + "%"}</span>
       <button type="button" className={watched ? "market-star-button is-active" : "market-star-button"}
         aria-label={watched ? "Remove from watchlist" : "Add to watchlist"} aria-pressed={watched} onClick={onToggle}>
@@ -351,7 +351,7 @@ function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, wa
         <div className="market-chart-symbol"><InstrumentMark instrument={instrument} /><div><strong>{formatSymbol(instrument.symbol)}</strong><small>{instrument.name}</small></div>
           <button type="button" className={watched ? "market-star-button is-active" : "market-star-button"} onClick={onToggleWatch} aria-pressed={watched} aria-label={watched ? "Remove from watchlist" : "Add to watchlist"} title={watched ? "Remove from watchlist" : "Add to watchlist"}>{watched ? "★" : "☆"}</button>
         </div>
-        <div className="market-chart-toolbar-actions"><span className={"market-data-state " + (dataStatus === "connected" ? "is-connected" : dataStatus === "error" ? "is-error" : "")}><i /> {dataStatus === "connected" ? (quote?.provider === "BiQuote" ? "Indicative live" : "Provider connected") : dataStatus === "loading" ? "Loading provider data" : "Data unavailable"}</span><button type="button" className="market-chart-expand" onClick={onExpand}>{expanded ? "Exit chart" : "Landscape chart"} <span>⛶</span></button></div>
+        <div className="market-chart-toolbar-actions"><span className={"market-data-state " + (dataStatus === "connected" ? "is-connected" : dataStatus === "error" ? "is-error" : "")}><i /> {dataStatus === "connected" ? (quote?.provider === "BiQuote" ? (quote.stale ? "Stale quote" : quote.marketState === "closed" ? "Market closed" : "Indicative live") : "Provider connected") : dataStatus === "loading" ? "Loading provider data" : "Data unavailable"}</span><button type="button" className="market-chart-expand" onClick={onExpand}>{expanded ? "Exit chart" : "Landscape chart"} <span>⛶</span></button></div>
       </div>
       <div className="market-chart-quote-strip">
         <div><small>LAST PRICE</small><strong>{quote?.close === null || quote?.close === undefined ? "—" : quote.close.toLocaleString(undefined, { maximumFractionDigits: 8 })}</strong></div>
