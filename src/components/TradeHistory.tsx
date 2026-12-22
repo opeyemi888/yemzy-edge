@@ -41,7 +41,11 @@ export default function TradeHistory({ onAdd }: { onAdd: () => void }) {
     if (amount === null || amount === undefined) return "Result not recorded";
     const number = Number(amount);
     if (!Number.isFinite(number)) return "Result not recorded";
-    return new Intl.NumberFormat(undefined, { style: "currency", currency: currency || "USD", maximumFractionDigits: 2 }).format(number);
+    try {
+      return new Intl.NumberFormat(undefined, { style: "currency", currency: currency || "USD", maximumFractionDigits: 2 }).format(number);
+    } catch {
+      return (currency || "") + " " + number.toFixed(2);
+    }
   };
 
   return (
