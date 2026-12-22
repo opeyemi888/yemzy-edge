@@ -49,7 +49,7 @@ function ComingSoon({ section, onHome }: { section: Section; onHome: () => void 
       <p>We're building this part of your trading workspace carefully. It will appear here when it's ready.</p>
       {section === "More" && (
         <div className="coming-list">
-          {["Backtesting", "Discipline", "Performance analytics", "Trading psychology", "Settings"].map((item) => (
+          {["Account profile", "Settings", "Notifications", "Security & privacy", "Help & support", "About YEMZY EDGE", "Backtesting", "Discipline", "Performance analytics", "Trading psychology"].map((item) => (
             <div className="coming-list-item" key={item}><span>{item}</span><span>Coming soon</span></div>
           ))}
         </div>
@@ -126,11 +126,20 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
     if (inspirationInitialized.current) return;
     inspirationInitialized.current = true;
     const key = "yemzy-edge-inspiration:" + session.user.id;
-    const stored = window.localStorage.getItem(key);
-    const previous = stored === null ? -1 : Number(stored);
-    const next = Number.isInteger(previous) && previous >= 0 ? (previous + 1) % inspirations.length : 0;
+    const indexKey = key + ":index";
+    const loginKey = key + ":last-login";
+    const currentLogin = session.user.last_sign_in_at || session.user.created_at;
+    const previousLogin = window.localStorage.getItem(loginKey);
+    const storedIndex = Number(window.localStorage.getItem(indexKey));
+    const hasStoredIndex = Number.isInteger(storedIndex) && storedIndex >= 0 && storedIndex < inspirations.length;
+    const next = previousLogin === currentLogin && hasStoredIndex
+      ? storedIndex
+      : previousLogin === null || !hasStoredIndex
+        ? 0
+        : (storedIndex + 1) % inspirations.length;
     setInspirationIndex(next);
-    window.localStorage.setItem(key, String(next));
+    window.localStorage.setItem(indexKey, String(next));
+    window.localStorage.setItem(loginKey, currentLogin);
   }, [session.user.id]);
   const inspiration = inspirations[inspirationIndex];
   const greeting = greetingForNow();
