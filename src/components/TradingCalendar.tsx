@@ -152,7 +152,7 @@ export default function TradingCalendar({ onAdd, onEdit }: { onAdd: () => void; 
       <div className="edge-calendar-month-total"><span>Net realised result</span><Totals items={monthlyTotals} />
         {closedMonth.some(t => t.net_result === null || t.net_result === undefined) && <small>Some closed trades do not have a recorded net result yet.</small>}
       </div>
-      <div className="edge-calendar-legend"><span><i className="is-win" /> Winning day</span><span><i className="is-loss" /> Losing day</span><span><i className="is-open" /> Open / no result</span></div>
+      <div className="edge-calendar-legend"><span><i className="is-win" /> Winning day</span><span><i className="is-loss" /> Losing day</span><span><i className="is-mixed" /> Mixed results</span><span><i className="is-open" /> Open trade</span></div>
 
       {loading ? <div className="edge-calendar-state">Loading your real trading dates and results…</div> :
       error ? <div className="edge-calendar-state is-error" role="alert"><strong>{error}</strong><button type="button" onClick={() => setReload(v => v + 1)}>Try again</button></div> :
