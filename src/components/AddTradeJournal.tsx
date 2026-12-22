@@ -104,6 +104,26 @@ function AddTradeJournal({ onBack, tradeId, onSaved }: { onBack: () => void; tra
       restored.disciplineNotes = String(data.discipline_notes || "");
       restored.mistakeDetails = "";
       restored.madeMistake = data.made_mistake === true ? "Yes" : data.made_mistake === false ? "No" : "";
+      const [entryResult, exitResult, mistakeResult] = await Promise.all([
+        supabase.from("trading_journal_entries").select("price,quantity,entered_at,entry_fee").eq("trade_id", tradeId).order("entered_at", { ascending: true }),
+        supabase.from("trading_journal_exits").select("price,quantity,exited_at,gross_result,fees,net_result").eq("trade_id", tradeId).order("exited_at", { ascending: true }),
+        supabase.from("trading_journal_mistakes").select("mistake_type").eq("trade_id", tradeId)
+      ]);
+      if (!active) return;
+      const savedEntries = entryResult.data || [];
+      const savedExits = exitResult.data || [];
+      setExtraEntries(savedEntries.slice(1).map(row => ({
+        price: String(row.price), quantity: String(row.quantity),
+        enteredAt: row.entered_at ? new Date(row.entered_at).toISOString().slice(0, 16) : "",
+        fee: String(row.entry_fee ?? 0)
+      })));
+      setPartialExits(savedExits.map(row => ({
+        price: String(row.price), quantity: String(row.quantity),
+        exitedAt: row.exited_at ? new Date(row.exited_at).toISOString().slice(0, 16) : "",
+        gross: row.gross_result == null ? "" : String(row.gross_result),
+        fees: String(row.fees ?? 0), net: row.net_result == null ? "" : String(row.net_result)
+      })));
+      setMistakeTypes((mistakeResult.data || []).map(row => row.mistake_type));
       setAnswers(current => ({ ...current, ...restored }));
       setRecordId(tradeId);
       setEditingLoaded(true);
