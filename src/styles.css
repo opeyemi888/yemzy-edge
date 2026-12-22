@@ -559,3 +559,51 @@ button { cursor: pointer; }
   .journal-plan-item { padding:10px 13px; }
   .journal-plan-item strong { font-size:9px; }
 }
+
+
+/* Add Trade Journal — guided single-page recording form */
+.add-trade-page { max-width: 1050px; margin: 0 auto; padding-bottom: 34px; }
+.add-trade-heading { margin: 6px 0 20px; }
+.add-trade-heading h1 { margin: 9px 0 7px; color:#1d1d32; font:800 clamp(28px,3vw,37px)/1.15 Manrope,sans-serif; letter-spacing:-.05em; }
+.add-trade-heading > p { max-width:650px; margin:0; color:#77798d; font-size:12px; line-height:1.7; }
+.add-trade-honesty { display:flex; flex-direction:column; gap:4px; margin-top:17px; padding:13px 15px; border:1px solid #e5e4fa; border-radius:10px; background:#f8f7ff; }
+.add-trade-honesty strong { color:#393477; font-size:10px; }
+.add-trade-honesty span { color:#77798d; font-size:9px; line-height:1.55; }
+.trade-section-nav { position:sticky; top:0; z-index:10; display:flex; gap:5px; overflow-x:auto; margin:0 0 15px; padding:9px 0; background:rgba(245,246,252,.96); scrollbar-width:thin; }
+.trade-section-nav button { flex:0 0 auto; padding:9px 12px; border:1px solid #e6e7f0; border-radius:20px; color:#77798d; background:#fff; font-size:9px; font-weight:700; white-space:nowrap; }
+.trade-section-nav button.active { border-color:#625bdb; color:#fff; background:#625bdb; }
+.add-trade-form { display:grid; gap:14px; }
+.trade-form-section { scroll-margin-top:68px; padding:20px; border:1px solid #e6e7f0; border-radius:13px; background:#fff; }
+.trade-form-section-heading { display:flex; align-items:flex-start; gap:12px; margin-bottom:18px; padding-bottom:14px; border-bottom:1px solid #eff0f5; }
+.trade-form-section-heading > span { width:31px; height:31px; flex:0 0 31px; display:grid; place-items:center; border-radius:9px; color:#625bdb; background:#efeeff; font-size:10px; font-weight:800; }
+.trade-form-section-heading h2 { margin:0; color:#292944; font:700 14px Manrope,sans-serif; }
+.trade-form-section-heading p { margin:5px 0 0; color:#85869a; font-size:9px; line-height:1.6; }
+.trade-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px 13px; }
+.trade-field { min-width:0; display:flex; flex-direction:column; gap:6px; }
+.trade-field > span { color:#44455c; font-size:10px; font-weight:700; }
+.trade-field > small { color:#8b8c9e; font-size:8px; line-height:1.55; }
+.trade-field input, .trade-field select, .trade-field textarea { width:100%; min-height:41px; padding:10px 11px; border:1px solid #e3e4ed; border-radius:8px; outline:none; color:#303149; background:#fff; font:500 10px "DM Sans",sans-serif; }
+.trade-field textarea { min-height:86px; resize:vertical; line-height:1.6; }
+.trade-field input:focus, .trade-field select:focus, .trade-field textarea:focus { border-color:#8179e8; box-shadow:0 0 0 3px rgba(98,91,219,.1); }
+.trade-field input::placeholder, .trade-field textarea::placeholder { color:#b0b1bf; }
+.trade-field-wide { grid-column:1 / -1; }
+.trade-open-note { display:flex; flex-direction:column; gap:5px; padding:14px 16px; border:1px solid #e8e6fa; border-radius:10px; background:#f8f7ff; }
+.trade-open-note strong { color:#393477; font-size:10px; }
+.trade-open-note span { color:#77798d; font-size:9px; line-height:1.6; }
+.trade-form-actions { display:flex; justify-content:space-between; gap:10px; padding:4px 0; }
+.trade-secondary-button { min-height:39px; padding:10px 14px; border:1px solid #e1e2eb; border-radius:8px; color:#5e5f75; background:#fff; font-size:10px; font-weight:700; }
+.trade-form-actions .journal-primary-button { margin:0; }
+.trade-preview-panel { margin-top:16px; padding:16px; border:1px solid #dcdaf8; border-radius:11px; background:#f8f7ff; }
+.trade-preview-panel strong { color:#393477; font-size:11px; }
+.trade-preview-panel p { color:#77798d; font-size:9px; line-height:1.65; }
+.trade-preview-panel button { margin-top:5px; }
+@media (max-width:650px) {
+  .add-trade-heading h1 { font-size:28px; }
+  .add-trade-heading > p { font-size:11px; }
+  .trade-form-section { padding:15px 12px; }
+  .trade-form-grid { grid-template-columns:1fr; gap:13px; }
+  .trade-field-wide { grid-column:auto; }
+  .trade-section-nav { margin-left:-2px; margin-right:-2px; }
+  .trade-form-section-heading h2 { font-size:13px; }
+  .trade-form-actions { position:sticky; bottom:0; z-index:8; padding:10px; border:1px solid #e8e8f0; border-radius:10px; background:rgba(255,255,255,.97); }
+}
