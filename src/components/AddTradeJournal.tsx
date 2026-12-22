@@ -144,6 +144,7 @@ function AddTradeJournal({ onBack }: { onBack: () => void }) {
   async function saveTrade(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true); setSaveError(""); setSaveNotice("");
+    let createdTradeId: string | null = null;
     try {
       const { data: authData, error: authError } = await supabase.auth.getUser();
       if (authError || !authData.user) throw new Error("Please sign in again before saving this trade.");
@@ -210,6 +211,7 @@ function AddTradeJournal({ onBack }: { onBack: () => void }) {
         outcome_notes: [value("outcomeNotes"), value("whatWentWell"), value("lesson"), value("nextTime")].filter(Boolean).join("\n\n") || null
       }).select("id").single();
       if (error) throw error;
+      createdTradeId = trade.id;
 
       const entries: EntryRow[] = [];
       if (value("entryPrice") && value("positionSize")) entries.push({ price: value("entryPrice"), quantity: value("positionSize"), enteredAt: value("openedAt"), fee: "0" });
@@ -253,13 +255,19 @@ function AddTradeJournal({ onBack }: { onBack: () => void }) {
           trade_id: trade.id, user_id: userId, timeframe_role: role, storage_path: path,
           original_filename: screenshotItem.file.name, content_type: screenshotItem.file.type, file_size_bytes: screenshotItem.file.size
         });
-        if (metadataError) uploadWarnings.push(screenshotItem.file.name);
+        if (metadataError) {
+          await supabase.storage.from("edge-trade-journal").remove([path]);
+          uploadWarnings.push(screenshotItem.file.name);
+        }
       }
 
       setSaveNotice(uploadWarnings.length
         ? "Trade saved. Some screenshots could not be attached: " + uploadWarnings.join(", ") + ". You can add them again when editing the trade."
         : "Trade saved securely to your Trading Journal.");
     } catch (error) {
+      if (createdTradeId) {
+        await supabase.from("trading_journal_trades").delete().eq("id", createdTradeId);
+      }
       setSaveError(error instanceof Error ? error.message : "The trade could not be saved. Please try again.");
     } finally {
       setSaving(false);
