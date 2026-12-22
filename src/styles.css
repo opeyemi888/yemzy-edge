@@ -247,3 +247,40 @@ button { cursor: pointer; }
   .mark-route, .mark-spark, .brand-yemzy, .brand-edge { animation: none !important; stroke-dashoffset: 0; opacity: 1; }
   .workspace-card { transition: none; }
 }
+
+
+/* Trading performance chart — honest empty state until real records exist */
+.performance-panel { margin-top: 22px; padding: 22px 23px 17px; border: 1px solid #e7e8f1; border-radius: 14px; background: #fff; box-shadow: 0 8px 24px rgba(37,32,91,.025); }
+.performance-heading, .performance-summary, .performance-chart-footer { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.performance-heading h2 { margin: 7px 0 4px; color: #27283d; font: 700 18px Manrope,sans-serif; letter-spacing: -.035em; }
+.performance-heading p { margin: 0; color: #88899b; font-size: 10px; }
+.performance-period-label { padding: 7px 10px; border: 1px solid #e9e8fb; border-radius: 20px; color: #7772c9; background: #f8f7ff; font-size: 8px; font-weight: 700; letter-spacing: .1em; }
+.performance-summary { margin-top: 22px; align-items: end; }
+.performance-summary > div:first-child { display: flex; flex-direction: column; align-items: flex-start; }
+.performance-metric-label { color: #85869a; font-size: 10px; }
+.performance-summary strong { margin-top: 3px; color: #292944; font: 800 29px Manrope,sans-serif; letter-spacing: -.05em; }
+.performance-helper { margin-top: 2px; color: #9a9baa; font-size: 9px; }
+.performance-range { display: flex; align-items: center; gap: 3px; padding: 3px; border-radius: 8px; background: #f6f6fb; }
+.performance-range button { min-width: 31px; padding: 7px 8px; border: 0; border-radius: 6px; color: #85869a; background: transparent; font-size: 9px; font-weight: 700; }
+.performance-range button.active { color: #fff; background: linear-gradient(120deg,#625bdb,#8179e8); box-shadow: 0 3px 8px rgba(98,91,219,.2); }
+.performance-chart { height: 205px; position: relative; overflow: hidden; margin-top: 17px; border-radius: 9px; background: linear-gradient(180deg,#fcfbff 0%,#fff 100%); }
+.chart-grid { position: absolute; inset: 0; width: 100%; height: 100%; }
+.chart-grid line { stroke: #eeedf7; stroke-width: 1; stroke-dasharray: 4 6; }
+.chart-grid .chart-baseline { stroke: #e5e4f0; stroke-dasharray: none; }
+.chart-empty-state { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 18px; text-align: center; }
+.chart-empty-icon { width: 35px; height: 35px; display: grid; place-items: center; margin-bottom: 9px; border: 1px solid #e7e5ff; border-radius: 11px; color: #625bdb; background: linear-gradient(145deg,#f1efff,#f4faff); font-size: 18px; }
+.chart-empty-state strong { color: #45445e; font: 700 11px Manrope,sans-serif; }
+.chart-empty-state p { max-width: 310px; margin: 5px 0 8px; color: #9292a3; font-size: 9px; line-height: 1.6; }
+.chart-selected-range { color: #7772c9; font-size: 8px; font-weight: 700; letter-spacing: .05em; }
+.performance-chart-footer { margin-top: 12px; color: #999aaa; font-size: 9px; }
+.performance-chart-footer > span:first-child { display: flex; align-items: center; gap: 7px; }
+.chart-legend-dot { width: 7px; height: 7px; border-radius: 50%; background: linear-gradient(135deg,#625bdb,#35a7ff); }
+@media (max-width: 650px) {
+  .performance-panel { margin-top: 17px; padding: 17px 13px 13px; }
+  .performance-heading h2 { font-size: 16px; }
+  .performance-period-label { display: none; }
+  .performance-summary { align-items: flex-start; flex-direction: column; gap: 13px; margin-top: 17px; }
+  .performance-range { width: 100%; justify-content: space-between; }
+  .performance-range button { min-width: 0; flex: 1; padding: 7px 4px; }
+  .performance-chart { height: 185px; }
+}
