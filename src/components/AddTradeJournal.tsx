@@ -49,6 +49,7 @@ const choiceSets: Record<string, string[]> = {
 const numeric = (value: string) => {
   if (!value.trim()) return null;
   const cleaned = value.replace(/[₦$€£¥₹,\s]/g, "");
+  if (!cleaned) return null;
   const parsed = Number(cleaned);
   return Number.isFinite(parsed) ? parsed : null;
 };
@@ -110,6 +111,8 @@ function AddTradeJournal({ onBack, tradeId }: { onBack: () => void; tradeId?: st
         supabase.from("trading_journal_mistakes").select("mistake_type").eq("trade_id", tradeId)
       ]);
       if (!active) return;
+      const loadError = entryResult.error || exitResult.error || mistakeResult.error;
+      if (loadError) { setSaveError("Some saved trade details could not be loaded. Please try again before editing."); setEditingLoaded(true); return; }
       const savedEntries = entryResult.data || [];
       const savedExits = exitResult.data || [];
       setExtraEntries(savedEntries.slice(1).map(row => ({
