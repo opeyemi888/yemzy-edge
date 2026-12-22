@@ -19,9 +19,9 @@ const inspirations = [
   { title: "Change can be beautiful.", meaning: "Every new chapter gives you a chance to learn, adapt and become more than before.", image: "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=1200&q=85", alt: "A woodland path in changing light" },
   { title: "Determination reaches heights.", meaning: "Big goals are reached through small decisions repeated with commitment.", image: "https://images.unsplash.com/photo-1454496522488-7a8e488e8606?auto=format&fit=crop&w=1200&q=85", alt: "Snow-covered mountain summit" },
   { title: "Make room for stillness.", meaning: "Quiet moments can restore your focus and help you hear what matters.", image: "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1200&q=85", alt: "Peaceful lake and mountain scenery" },
-  { title: "There is a way forward.", meaning: "Challenges are part of the journey; patience and courage help you cross them.", image: "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=1200&q=85&sat=-15", alt: "A path leading through a quiet forest" },
+  { title: "There is a way forward.", meaning: "Challenges are part of the journey; patience and courage help you cross them.", image: "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=1200&q=85", alt: "A path leading through a quiet forest" },
   { title: "Even the night holds wonder.", meaning: "Difficult seasons do not erase possibility. Keep faith in what can still unfold.", image: "https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=1200&q=85", alt: "Stars shining across a deep night sky" },
-  { title: "Be grateful. Keep becoming.", meaning: "Appreciate how far you have come while staying open to all you can still become.", image: "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1200&q=85&sat=-15", alt: "Soft golden light across the horizon" },
+  { title: "Be grateful. Keep becoming.", meaning: "Appreciate how far you have come while staying open to all you can still become.", image: "https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?auto=format&fit=crop&w=1200&q=85", alt: "Soft golden light across the horizon" },
 ];
 
 function greetingForNow() {
@@ -196,7 +196,7 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
             <div className="home-heading">
               <div>
                 <span className="section-kicker">YOUR EDGE STARTS HERE</span>
-                <h1>{greeting}, {firstName}.</h1>
+                <h1>Your trading workspace.</h1>
                 <p>A clear space to plan, learn and trade with intention.</p>
               </div>
               <div className="date-chip"><span className="date-dot" /> Your workspace</div>
