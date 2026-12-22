@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "YEMZY EDGE",
+  "short_name": "YEMZY EDGE",
+  "description": "Trading intelligence and discipline.",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#25205B",
+  "theme_color": "#25205B",
+  "icons": [
+    {
+      "src": "./edge-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
