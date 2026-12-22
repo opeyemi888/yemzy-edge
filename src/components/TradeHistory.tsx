@@ -11,10 +11,10 @@ type TradeRow = {
   net_result: number | string | null;
   result_currency: string | null;
   account_currency: string;
-  account_name: string;
+  account_name: string | null;
 };
 
-export default function TradeHistory({ onAdd }: { onAdd: () => void }) {
+export default function TradeHistory({ onAdd, onEdit }: { onAdd: () => void; onEdit: (id: string) => void }) {
   const [trades, setTrades] = useState<TradeRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -53,13 +53,13 @@ export default function TradeHistory({ onAdd }: { onAdd: () => void }) {
       <div className="trade-history-intro"><span className="section-kicker">YOUR RECORDED TRADES</span><h2>Your trade history.</h2><p>Only trades saved to your private journal appear here. Open trades are kept separate from completed results.</p></div>
       {loading ? <div className="trade-history-empty"><strong>Loading your trade records…</strong></div> :
         error ? <div className="trade-history-empty" role="alert"><strong>{error}</strong></div> :
-        trades.length === 0 ? <div className="trade-history-empty"><span>▤</span><strong>No trade journals yet</strong><p>Your saved trades will appear here. No sample trades or made-up results.</p><button type="button" className="journal-primary-button" onClick={onAdd}>Add your first trade</button></div> :
+        trades.length === 0 ? <div className="trade-history-empty"><span>▤</span><strong>No trade journals yet</strong><p>Your saved trades and drafts will appear here. No sample trades or made-up results.</p><button type="button" className="journal-primary-button" onClick={onAdd}>Add your first trade</button></div> :
         <div className="trade-history-list">
           {trades.map(trade => <article className="trade-history-row" key={trade.id}>
-            <div className="trade-history-symbol"><strong>{trade.instrument}</strong><small>{trade.market} · {trade.account_name}</small></div>
-            <div className="trade-history-direction"><strong>{trade.direction}</strong><small>{new Date(trade.opened_at).toLocaleString()}</small></div>
-            <span className={trade.status === "Open" ? "trade-history-status is-open" : "trade-history-status is-closed"}>{trade.status}</span>
-            <strong className="trade-history-result">{trade.status === "Open" ? "Open position" : money(trade.net_result, trade.result_currency || trade.account_currency)}</strong>
+            <div className="trade-history-symbol"><strong>{trade.instrument || "Untitled draft"}</strong><small>{[trade.market, trade.account_name].filter(Boolean).join(" · ") || "Details not completed"}</small></div>
+            <div className="trade-history-direction"><strong>{trade.direction || "Direction not set"}</strong><small>{trade.opened_at ? new Date(trade.opened_at).toLocaleString() : "Entry date not set"}</small></div>
+            <span className={trade.status === "Open" ? "trade-history-status is-open" : trade.status === "Draft" ? "trade-history-status is-draft" : "trade-history-status is-closed"}>{trade.status}</span>
+            <strong className="trade-history-result">{trade.status === "Draft" ? "Not yet completed" : trade.status === "Open" ? "Open position" : money(trade.net_result, trade.result_currency || trade.account_currency)}</strong><button type="button" className="trade-secondary-button" onClick={() => onEdit(trade.id)}>{trade.status === "Draft" ? "Continue editing" : "View / edit"}</button>
           </article>)}
         </div>}
     </div>
