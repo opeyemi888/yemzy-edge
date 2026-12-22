@@ -748,3 +748,8 @@ button { cursor: pointer; }
   .trade-history-row { grid-template-columns: 1fr 1fr; gap: 10px; }
   .trade-history-result { text-align: left; }
 }
+
+
+.trade-history-status.is-draft { background: #fff4d6; color: #946200; }
+.trade-form-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+@media (max-width: 640px) { .trade-form-actions > button { flex: 1 1 100%; } }
