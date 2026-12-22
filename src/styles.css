@@ -400,3 +400,88 @@ button { cursor: pointer; }
   .welcome-visual img { height: 70%; }
   .welcome-inspiration { right: 13px; bottom: 11px; width: 75%; }
 }
+
+
+/* YEMZY EDGE left-side account drawer — patterned after the PAY navigation shell */
+.edge-drawer-backdrop {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: rgba(14, 15, 39, .56);
+  cursor: pointer;
+  animation: edge-backdrop-in .18s ease-out;
+}
+.edge-side-drawer {
+  position: fixed;
+  z-index: 81;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  width: min(85vw, 360px);
+  max-width: calc(100vw - 48px);
+  height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 20px 18px calc(22px + env(safe-area-inset-bottom));
+  color: #fff;
+  background: linear-gradient(155deg, #25205b 0%, #1b1948 100%);
+  border-right: 1px solid rgba(255,255,255,.1);
+  box-shadow: 14px 0 42px rgba(12, 12, 38, .28);
+  animation: edge-drawer-in .22s cubic-bezier(.2,.75,.25,1);
+}
+.edge-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(255,255,255,.14);
+}
+.edge-drawer-brand { display:flex; align-items:center; gap:10px; min-width:0; }
+.edge-drawer-brand > div:last-child { display:flex; flex-direction:column; gap:3px; }
+.edge-drawer-brand strong { color:#fff; font:800 14px Manrope,sans-serif; letter-spacing:.04em; }
+.edge-drawer-brand small { color:#c8c6e8; font-size:9px; }
+.edge-drawer-brand .edge-brand { width:34px; height:34px; flex:0 0 34px; }
+.edge-drawer-close {
+  width:36px; height:36px; flex:0 0 36px; display:grid; place-items:center;
+  border:1px solid rgba(255,255,255,.2); border-radius:10px;
+  color:#fff; background:rgba(255,255,255,.08); font-size:24px; cursor:pointer;
+}
+.edge-drawer-user { display:flex; align-items:center; gap:11px; padding:17px 4px; border-bottom:1px solid rgba(255,255,255,.12); }
+.edge-drawer-user > div { min-width:0; display:flex; flex-direction:column; gap:4px; }
+.edge-drawer-user strong { color:#fff; font:700 12px Manrope,sans-serif; }
+.edge-drawer-user small { max-width:245px; overflow:hidden; color:#c8c6e8; font-size:9px; text-overflow:ellipsis; white-space:nowrap; }
+.edge-drawer-section { padding:17px 0 2px; }
+.edge-drawer-section h2 { margin:0 0 9px; color:#aaa8d5; font-size:9px; font-weight:800; letter-spacing:.13em; }
+.edge-drawer-nav { display:grid; gap:4px; }
+.edge-drawer-item {
+  width:100%; min-height:44px; display:flex; align-items:center; gap:11px;
+  padding:10px 11px; margin:0 0 4px; border:1px solid transparent;
+  border-radius:9px; color:#f5f4ff; background:transparent;
+  text-align:left; font-size:12px; font-weight:600; cursor:pointer;
+}
+.edge-drawer-item:hover { background:rgba(255,255,255,.08); }
+.edge-drawer-item.active { color:#fff; background:linear-gradient(110deg,#625bdb,#5149bd); font-weight:800; box-shadow:0 5px 15px rgba(12,10,54,.18); }
+.edge-drawer-item-icon { width:22px; flex:0 0 22px; display:grid; place-items:center; color:#bcb8ff; font-size:17px; }
+.edge-drawer-item.active .edge-drawer-item-icon { color:#fff; }
+.edge-drawer-item small { margin-left:auto; padding:4px 7px; border-radius:20px; color:#d8d6ff; background:rgba(255,255,255,.1); font-size:8px; white-space:nowrap; }
+.edge-drawer-bottom { display:grid; gap:7px; margin-top:auto; padding-top:18px; }
+.edge-drawer-switch, .edge-drawer-logout {
+  width:100%; min-height:43px; display:flex; align-items:center; gap:10px;
+  padding:0 12px; border:1px solid rgba(255,255,255,.16); border-radius:9px;
+  text-align:left; font-size:11px; font-weight:700; cursor:pointer;
+}
+.edge-drawer-switch { color:#f0efff; background:rgba(255,255,255,.07); }
+.edge-drawer-logout { color:#ffb7c0; background:rgba(198,40,40,.15); border-color:rgba(255,130,145,.25); }
+.edge-drawer-logout:hover { color:#fff; background:#a92f4b; }
+.edge-drawer-close:focus-visible, .edge-drawer-item:focus-visible, .edge-drawer-switch:focus-visible, .edge-drawer-logout:focus-visible {
+  outline:3px solid #8fcbff; outline-offset:2px;
+}
+@keyframes edge-drawer-in { from { transform:translateX(-100%); } to { transform:translateX(0); } }
+@keyframes edge-backdrop-in { from { opacity:0; } to { opacity:1; } }
+@media (prefers-reduced-motion: reduce) {
+  .edge-side-drawer, .edge-drawer-backdrop { animation:none; }
+}
