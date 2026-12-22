@@ -336,25 +336,6 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
   }, [watchlists, userId]);
 
   useEffect(() => {
-    if (!quoteSymbolsKey) return;
-    let active = true;
-    const refreshQuotes = async () => {
-      const { data, error } = await supabase.functions.invoke("market-data", {
-        body: { action: "quotes", symbols: quoteSymbolsKey.split(",") },
-      });
-      if (!active || error || !Array.isArray(data?.quotes)) return;
-      const next: Record<string, MarketQuote> = {};
-      data.quotes.forEach((item: { requestedSymbol: string; quote: MarketQuote }) => {
-        next[item.requestedSymbol] = item.quote;
-      });
-      setQuotes((current) => ({ ...current, ...next }));
-    };
-    void refreshQuotes();
-    const timer = window.setInterval(() => { void refreshQuotes(); }, 60000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [quoteSymbolsKey]);
-
-  useEffect(() => {
     if (symbol) setActiveInstrument(symbol);
   }, [symbol]);
 
@@ -391,6 +372,25 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
     return [...new Set(requested)].slice(0, 10);
   }, [page, activeList, filtered]);
   const quoteSymbolsKey = quoteSymbols.join(",");
+
+  useEffect(() => {
+    if (!quoteSymbolsKey) return;
+    let active = true;
+    const refreshQuotes = async () => {
+      const { data, error } = await supabase.functions.invoke("market-data", {
+        body: { action: "quotes", symbols: quoteSymbolsKey.split(",") },
+      });
+      if (!active || error || !Array.isArray(data?.quotes)) return;
+      const next: Record<string, MarketQuote> = {};
+      data.quotes.forEach((item: { requestedSymbol: string; quote: MarketQuote }) => {
+        next[item.requestedSymbol] = item.quote;
+      });
+      setQuotes((current) => ({ ...current, ...next }));
+    };
+    void refreshQuotes();
+    const timer = window.setInterval(() => { void refreshQuotes(); }, 60000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [quoteSymbolsKey]);
 
 
   function toggleWatch(symbolToToggle: string) {
