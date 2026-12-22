@@ -801,3 +801,68 @@ button { cursor: pointer; }
   .trade-history-result { grid-column:3; grid-row:1 / span 2; max-width:105px; }
   .trade-history-chevron { display:none; }
 }
+
+
+/* Draft vs permanent trade save choice */
+.trade-save-choice-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(20, 24, 45, .56);
+}
+.trade-save-choice {
+  position: relative;
+  width: min(100%, 460px);
+  padding: 26px;
+  border: 1px solid #e4e5f0;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 24px 70px rgba(20, 24, 45, .22);
+}
+.trade-save-choice h2 {
+  margin: 9px 30px 8px 0;
+  color: #25205b;
+  font: 700 21px/1.25 "Manrope", sans-serif;
+}
+.trade-save-choice > p {
+  margin: 0 0 18px;
+  color: #73778b;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.trade-save-choice-close {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 9px;
+  color: #62667a;
+  background: #f4f5fa;
+  font-size: 22px;
+}
+.trade-save-option {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 15px;
+  border: 1px solid #e2e5ef;
+  border-radius: 12px;
+  color: #34364d;
+  background: #fff;
+  text-align: left;
+}
+.trade-save-option strong { color: #25205b; font-size: 13px; }
+.trade-save-option span { color: #777b8e; font-size: 11px; line-height: 1.55; }
+.trade-save-option.is-permanent { border-color: #625bdb; background: #f8f7ff; }
+.trade-save-option:disabled,.trade-save-choice-close:disabled { opacity: .6; }
+.trade-save-choice .trade-save-choice-saving { margin: 12px 0 0; color: #625bdb; font-weight: 700; }
+@media (max-width: 520px) {
+  .trade-save-choice { padding: 22px 17px; border-radius: 15px; }
+  .trade-save-choice h2 { font-size: 18px; }
+}
