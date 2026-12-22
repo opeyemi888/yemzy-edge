@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AreaSeries, CandlestickSeries, ColorType, CrosshairMode, LineSeries, createChart, type UTCTimestamp } from "lightweight-charts";
 import "../market.css";
+import { supabase } from "../lib/supabase";
 
 type MarketCategory = "Forex" | "Crypto" | "Stocks" | "Indices" | "Commodities";
 type MarketPage = "overview" | "watchlist" | "instruments" | "charts" | "analysis" | "events" | "instrument";
@@ -110,7 +111,7 @@ const sections: Array<{ key: MarketPage; label: string }> = [
 ];
 
 type WatchlistStore = { lists: Record<string, string[]>; active: string };
-const defaultWatchlists: WatchlistStore = { lists: { "My Watchlist": ["EURUSD", "GBPUSD", "BTCUSD", "XAUUSD"] }, active: "My Watchlist" };
+const defaultWatchlists: WatchlistStore = { lists: { "My Watchlist": [] }, active: "My Watchlist" };
 
 function readWatchlists(userId: string): WatchlistStore {
   try {
@@ -157,27 +158,18 @@ function InstrumentRow({ instrument, watched, onToggle, onOpen }: {
   );
 }
 
-type PreviewBar = { time: UTCTimestamp; open: number; high: number; low: number; close: number };
-function buildPreviewBars(symbol: string, timeframe: string): PreviewBar[] {
-  const step = ({ "1m":60, "5m":300, "15m":900, "30m":1800, "1H":3600, "4H":14400, "1D":86400, "1W":604800, "1M":2592000 } as Record<string,number>)[timeframe] || 3600;
-  const seed = [...symbol].reduce((sum, character) => sum + character.charCodeAt(0), 0);
-  let previous = 100 + (seed % 90);
-  const now = Math.floor(Date.now() / 1000);
-  return Array.from({ length: 90 }, (_, index) => {
-    const drift = Math.sin((index + seed) * 0.31) * 1.15 + Math.cos((index + seed) * 0.13) * 0.72 + Math.sin(index * 0.07) * 0.45;
-    const open = previous, close = Math.max(0.01, open + drift);
-    const high = Math.max(open, close) + 0.35 + Math.abs(Math.sin(index * 0.8)) * 0.8;
-    const low = Math.max(0.005, Math.min(open, close) - 0.35 - Math.abs(Math.cos(index * 0.6)) * 0.8);
-    previous = close;
-    return { time: (now - (89 - index) * step) as UTCTimestamp, open, high, low, close };
-  });
-}
-function ChartCanvas({ instrument, timeframe, chartType, indicators }: { instrument: Instrument; timeframe: string; chartType: string; indicators: string[] }) {
+type MarketBar = { time: UTCTimestamp; open: number; high: number; low: number; close: number; volume?: number | null };
+type MarketQuote = {
+  close: number | null; open: number | null; high: number | null; low: number | null;
+  previousClose: number | null; change: number | null; percentChange: number | null;
+  volume: number | null; datetime: string | null; timestamp: number | null;
+  exchange: string | null; currency: string | null; isMarketOpen: boolean;
+};
+function ChartCanvas({ bars, chartType, indicators }: { bars: MarketBar[]; chartType: string; indicators: string[] }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const bars = useMemo(() => buildPreviewBars(instrument.symbol, timeframe), [instrument.symbol, timeframe]);
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return;
+    if (!container || !bars.length) return;
     const chart = createChart(container, {
       width: Math.max(320, container.clientWidth), height: Math.max(280, container.clientHeight || 340),
       layout: { background: { type: ColorType.Solid, color: "#ffffff" }, textColor: "#8190a0", fontFamily: "Inter, Arial, sans-serif", fontSize: 11 },
@@ -188,15 +180,17 @@ function ChartCanvas({ instrument, timeframe, chartType, indicators }: { instrum
       handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
       handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
     });
+    const candles = bars.map(({ time, open, high, low, close }) => ({ time, open, high, low, close }));
+    const closes = bars.map(({ time, close }) => ({ time, value: close }));
     if (chartType === "Candles") {
       const series = chart.addSeries(CandlestickSeries, { upColor: "#0f9d75", downColor: "#d34b5a", borderVisible: false, wickUpColor: "#0f9d75", wickDownColor: "#d34b5a" });
-      series.setData(bars);
+      series.setData(candles);
     } else if (chartType === "Line") {
       const series = chart.addSeries(LineSeries, { color: "#0f9d75", lineWidth: 2, priceLineVisible: false });
-      series.setData(bars.map((bar) => ({ time: bar.time, value: bar.close })));
+      series.setData(closes);
     } else {
       const series = chart.addSeries(AreaSeries, { lineColor: "#0f9d75", topColor: "rgba(15,157,117,0.22)", bottomColor: "rgba(15,157,117,0.01)", lineWidth: 2, priceLineVisible: false });
-      series.setData(bars.map((bar) => ({ time: bar.time, value: bar.close })));
+      series.setData(closes);
     }
     if (indicators.includes("SMA")) {
       const sma = chart.addSeries(LineSeries, { color: "#3478c8", lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
@@ -222,28 +216,100 @@ function ChartCanvas({ instrument, timeframe, chartType, indicators }: { instrum
     window.addEventListener("resize", resize);
     return () => { observer?.disconnect(); window.removeEventListener("resize", resize); chart.remove(); };
   }, [bars, chartType, indicators]);
-  return <div className="market-lightweight-chart" ref={containerRef} role="img" aria-label={"Illustrative " + chartType.toLowerCase() + " chart for " + formatSymbol(instrument.symbol) + ". Sample data only, not live market data."} />;
+  return <div className="market-lightweight-chart" ref={containerRef} role="img" aria-label={chartType + " chart using verified provider candles."} />;
 }
 function ChartWorkspace({ instrument, onExpand, expanded, onSelectInstrument, watched, onToggleWatch }: { instrument: Instrument; onExpand: () => void; expanded: boolean; onSelectInstrument: (symbol: string) => void; watched: boolean; onToggleWatch: () => void }) {
   const [timeframe, setTimeframe] = useState("1H"), [chartType, setChartType] = useState("Candles"), [indicators, setIndicators] = useState<string[]>([]);
+  const [bars, setBars] = useState<MarketBar[]>([]);
+  const [quote, setQuote] = useState<MarketQuote | null>(null);
+  const [dataStatus, setDataStatus] = useState<"loading" | "connected" | "error">("loading");
+  const [dataMessage, setDataMessage] = useState("Loading verified market data…");
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const timeframes = ["1m", "5m", "15m", "30m", "1H", "4H", "1D", "1W", "1M"];
   const availableIndicators = ["SMA", "EMA", "Bollinger Bands"];
+
+  useEffect(() => {
+    let active = true;
+    setBars([]);
+    setDataStatus("loading");
+    setDataMessage("Loading historical candles from Twelve Data…");
+    const loadHistory = async () => {
+      const { data, error } = await supabase.functions.invoke("market-data", {
+        body: { action: "time_series", symbol: instrument.symbol, interval: timeframe },
+      });
+      if (!active) return;
+      if (error || !Array.isArray(data?.bars)) {
+        const response = error?.context as Response | undefined;
+        const details = response ? await response.clone().json().catch(() => null) : null;
+        setBars([]);
+        setDataStatus("error");
+        setDataMessage(details?.error || data?.error || error?.message || "No verified candles are available for this instrument.");
+        return;
+      }
+      const nextBars = data.bars.map((bar: Record<string, unknown>) => ({
+        time: Number(bar.time) as UTCTimestamp,
+        open: Number(bar.open), high: Number(bar.high), low: Number(bar.low), close: Number(bar.close),
+        volume: bar.volume === null ? null : Number(bar.volume),
+      })).filter((bar: MarketBar) => Number.isFinite(bar.time) && Number.isFinite(bar.open) && Number.isFinite(bar.high) && Number.isFinite(bar.low) && Number.isFinite(bar.close));
+      setBars(nextBars);
+      setDataStatus(nextBars.length ? "connected" : "error");
+      setDataMessage(nextBars.length ? "Verified historical candles received from Twelve Data." : "The provider returned no usable candles for this instrument.");
+      setLastUpdated(data.receivedAt || new Date().toISOString());
+    };
+    void loadHistory();
+    return () => { active = false; };
+  }, [instrument.symbol, timeframe]);
+
+  useEffect(() => {
+    let active = true;
+    const loadQuote = async () => {
+      const { data, error } = await supabase.functions.invoke("market-data", {
+        body: { action: "quote", symbol: instrument.symbol },
+      });
+      if (!active) return;
+      if (error || !data?.quote) {
+        const response = error?.context as Response | undefined;
+        const details = response ? await response.clone().json().catch(() => null) : null;
+        setQuote(null);
+        if (!bars.length) {
+          setDataStatus("error");
+          setDataMessage(details?.error || data?.error || error?.message || "A current provider quote is not available.");
+        }
+        return;
+      }
+      setQuote(data.quote as MarketQuote);
+      setDataStatus("connected");
+      setDataMessage("Provider quote received. Check the timestamp for freshness.");
+      setLastUpdated(data.receivedAt || new Date().toISOString());
+    };
+    void loadQuote();
+    const timer = window.setInterval(() => { void loadQuote(); }, 30000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [instrument.symbol]);
   return (
     <section className={expanded ? "market-chart-workspace is-expanded" : "market-chart-workspace"}>
       <div className="market-chart-toolbar">
         <div className="market-chart-symbol"><InstrumentMark instrument={instrument} /><div><strong>{formatSymbol(instrument.symbol)}</strong><small>{instrument.name}</small></div>
           <button type="button" className={watched ? "market-star-button is-active" : "market-star-button"} onClick={onToggleWatch} aria-pressed={watched} aria-label={watched ? "Remove from watchlist" : "Add to watchlist"} title={watched ? "Remove from watchlist" : "Add to watchlist"}>{watched ? "★" : "☆"}</button>
         </div>
-        <div className="market-chart-toolbar-actions"><span className="market-data-state"><i /> Sample preview · Not live</span><button type="button" className="market-chart-expand" onClick={onExpand}>{expanded ? "Exit chart" : "Landscape chart"} <span>⛶</span></button></div>
+        <div className="market-chart-toolbar-actions"><span className={"market-data-state " + (dataStatus === "connected" ? "is-connected" : dataStatus === "error" ? "is-error" : "")}><i /> {dataStatus === "connected" ? "Provider connected" : dataStatus === "loading" ? "Loading provider data" : "Data unavailable"}</span><button type="button" className="market-chart-expand" onClick={onExpand}>{expanded ? "Exit chart" : "Landscape chart"} <span>⛶</span></button></div>
       </div>
-      <div className="market-chart-quote-strip"><div><small>LAST PRICE</small><strong>—</strong></div><div><small>24H CHANGE</small><strong>—</strong></div><div><small>24H HIGH</small><strong>—</strong></div><div><small>24H LOW</small><strong>—</strong></div><div><small>VOLUME</small><strong>—</strong></div></div>
+      <div className="market-chart-quote-strip">
+        <div><small>LAST PRICE</small><strong>{quote?.close === null || quote?.close === undefined ? "—" : quote.close.toLocaleString(undefined, { maximumFractionDigits: 8 })}</strong></div>
+        <div><small>CHANGE</small><strong className={quote?.percentChange === null || quote?.percentChange === undefined ? "" : quote.percentChange >= 0 ? "market-positive" : "market-negative"}>{quote?.percentChange === null || quote?.percentChange === undefined ? "—" : (quote.percentChange > 0 ? "+" : "") + quote.percentChange.toFixed(2) + "%"}</strong></div>
+        <div><small>DAY HIGH</small><strong>{quote?.high === null || quote?.high === undefined ? "—" : quote.high.toLocaleString(undefined, { maximumFractionDigits: 8 })}</strong></div>
+        <div><small>DAY LOW</small><strong>{quote?.low === null || quote?.low === undefined ? "—" : quote.low.toLocaleString(undefined, { maximumFractionDigits: 8 })}</strong></div>
+        <div><small>VOLUME</small><strong>{quote?.volume === null || quote?.volume === undefined ? "—" : quote.volume.toLocaleString()}</strong></div>
+      </div>
       <div className="market-chart-controls">
         <div className="market-timeframes" aria-label="Chart timeframe">{timeframes.map((item) => <button key={item} type="button" className={timeframe === item ? "active" : ""} aria-pressed={timeframe === item} onClick={() => setTimeframe(item)}>{item}</button>)}</div>
         <div className="market-chart-types">{["Candles", "Line", "Area"].map((item) => <button key={item} type="button" className={chartType === item ? "active" : ""} aria-pressed={chartType===item} onClick={() => setChartType(item)}>{item}</button>)}</div>
       </div>
-      <div className="market-chart-canvas"><div className="market-chart-preview-label"><span>ILLUSTRATIVE SAMPLE</span><span>Not live market data</span></div><ChartCanvas instrument={instrument} timeframe={timeframe} chartType={chartType} indicators={indicators} /></div>
+      <div className="market-chart-canvas">
+        {bars.length ? <ChartCanvas bars={bars} chartType={chartType} indicators={indicators} /> : <div className="market-chart-data-empty"><strong>{dataStatus === "loading" ? "Connecting to market data…" : "No verified chart data available"}</strong><p>{dataMessage}</p><small>Chart candles are never generated or substituted with sample values.</small></div>}
+      </div>
       <div className="market-indicator-row"><span>Overlays</span>{availableIndicators.map((item) => <button type="button" key={item} className={indicators.includes(item) ? "active" : ""} aria-pressed={indicators.includes(item)} onClick={() => setIndicators((current) => current.includes(item) ? current.filter((value) => value !== item) : [...current, item])}>{item}</button>)}</div>
-      <div className="market-chart-footer-note"><span>Sample OHLC preview only</span><span>Data connection not configured</span></div>
+      <div className="market-chart-footer-note"><span>Source: Twelve Data</span><span>{lastUpdated ? "Last response: " + new Date(lastUpdated).toLocaleString() : "Waiting for provider response"}</span></div>
       <div className="market-chart-mobile-help">For the widest chart, rotate your phone to landscape. Use Landscape chart to expand the workspace; your browser may ask permission to lock orientation.</div>
       <div className="market-chart-quick-pairs"><label htmlFor="market-chart-pair">Switch instrument</label><select id="market-chart-pair" value={instrument.symbol} onChange={(event) => onSelectInstrument(event.target.value)}>{instruments.map((item) => <option key={item.symbol} value={item.symbol}>{formatSymbol(item.symbol)} · {item.category}</option>)}</select></div>
     </section>
@@ -367,7 +433,7 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
         <form className="market-global-search" onSubmit={(event) => { event.preventDefault(); const term = query.trim().toLowerCase(); if (!term) return; const match = instruments.find((item) => item.symbol.toLowerCase() === term || formatSymbol(item.symbol).toLowerCase() === term || item.name.toLowerCase().includes(term)); if (match) openInstrument(match.symbol); else { setCategory("All"); goTo("instruments"); } }}>
           <span aria-hidden="true">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search all markets" placeholder="Search any market or symbol…" /><button type="submit">Search</button>
         </form>
-        <div className="market-connection-pill"><i /> Demo layout · No live data</div>
+        <div className="market-connection-pill"><i /> Twelve Data integration</div>
       </div>
       <div className="market-layout">
         <nav className="market-section-nav" aria-label="Market navigation">
@@ -375,7 +441,7 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
           {sections.map((item) => <button key={item.key} type="button" className={activePage === item.key ? "active" : ""} onClick={() => goTo(item.key)}>
             <span className="market-nav-icon" aria-hidden="true">{({overview:"⌂",watchlist:"☆",instruments:"▦",charts:"⌁",analysis:"⌖",events:"◷"} as Record<MarketPage, string>)[item.key]}</span>{item.label}
           </button>)}
-          <div className="market-nav-note"><strong>Market data</strong><span>Not connected yet</span><small>Prices and live candles will appear after a licensed provider is connected.</small></div>
+          <div className="market-nav-note"><strong>Market data</strong><span>API key setup pending</span><small>Market quotes and candles are requested securely through the EDGE backend.</small></div>
         </nav>
         <div className="market-content">
 
@@ -454,7 +520,7 @@ export default function MarketWorkspace({ page, symbol, userId, onNavigate }: {
 
       {(page === "charts" || page === "instrument") && (
         <div className="market-chart-page">
-          <div className="market-chart-page-heading"><div><span className="section-kicker">CHART WORKSPACE</span><h2>{page === "instrument" ? formatSymbol(chartInstrument.symbol) : "Explore price charts"}</h2><p>Chart controls are prepared for a future licensed market-data connection.</p></div>
+          <div className="market-chart-page-heading"><div><span className="section-kicker">CHART WORKSPACE</span><h2>{page === "instrument" ? formatSymbol(chartInstrument.symbol) : "Explore price charts"}</h2><p>Chart history and quotes are requested from the connected market-data provider.</p></div>
             <button type="button" onClick={() => goTo("instruments")}>Find an instrument</button></div>
           <ChartWorkspace instrument={chartInstrument} expanded={expanded} onExpand={toggleExpanded} onSelectInstrument={openInstrument} watched={activeList.includes(chartInstrument.symbol)} onToggleWatch={() => toggleWatch(chartInstrument.symbol)} />
         </div>
