@@ -173,7 +173,7 @@ export default function TradingPlans({ userId }: Props) {
     }
     setBusy(true);
     setError("");
-    const { data, error: saveError } = await supabase.rpc("save_trading_plan", {
+    const { error: saveError } = await supabase.rpc("save_trading_plan", {
       p_plan_id: editingId,
       p_name: draftName.trim() || "Untitled trading plan",
       p_original_text: draftText.trim(),
