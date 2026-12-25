@@ -1,4 +1,6 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-  <item android:drawable="#F4F6FB"/>
+  <item>
+    <shape android:shape="rectangle"><solid android:color="#F4F6FB"/></shape>
+  </item>
   <item android:width="112dp" android:height="112dp" android:gravity="center" android:drawable="@drawable/edge_icon"/>
 </layer-list>
