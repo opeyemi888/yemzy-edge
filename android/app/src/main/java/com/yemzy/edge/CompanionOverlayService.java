@@ -22,6 +22,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -103,11 +104,11 @@ public class CompanionOverlayService extends Service {
     }
 
     private void showBubble() {
-        TextView chip = text("Y", 18, Color.WHITE);
-        chip.setTypeface(Typeface.DEFAULT_BOLD);
-        chip.setGravity(Gravity.CENTER);
-        chip.setBackground(shape(Color.rgb(37, 32, 91), 100));
-        chip.setElevation(12);
+        ImageView chip = new ImageView(this);
+        chip.setImageResource(R.drawable.edge_icon);
+        chip.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        chip.setContentDescription("Open YEMZY EDGE Companion");
+        chip.setElevation(dp(5));
         chip.setOnTouchListener(new View.OnTouchListener() {
             private int startX, startY;
             private float downX, downY;
@@ -127,15 +128,20 @@ public class CompanionOverlayService extends Service {
                         if (bubble != null) windowManager.updateViewLayout(bubble, bubbleParams);
                         return true;
                     case MotionEvent.ACTION_UP:
-                        if (!moved) togglePanel();
+                        if (moved) {
+                            int screenWidth = getResources().getDisplayMetrics().widthPixels;
+                            bubbleParams.x = bubbleParams.x < screenWidth / 2 ? dp(4) : Math.max(dp(4), screenWidth - dp(40));
+                            bubbleParams.y = Math.max(dp(48), Math.min(bubbleParams.y, getResources().getDisplayMetrics().heightPixels - dp(100)));
+                            if (bubble != null) windowManager.updateViewLayout(bubble, bubbleParams);
+                        } else togglePanel();
                         return true;
                 }
                 return false;
             }
         });
         bubble = chip;
-        bubbleParams = overlayParams(dp(58), dp(58), Gravity.TOP | Gravity.START);
-        bubbleParams.x = dp(12); bubbleParams.y = dp(180);
+        bubbleParams = overlayParams(dp(36), dp(36), Gravity.TOP | Gravity.START);
+        bubbleParams.x = dp(4); bubbleParams.y = dp(180);
         windowManager.addView(bubble, bubbleParams);
     }
 
