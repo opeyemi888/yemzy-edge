@@ -1345,3 +1345,13 @@ button { cursor: pointer; }
 .android-first-visit-prompt>a { min-height:42px; display:flex; align-items:center; justify-content:center; gap:8px; margin-top:3px; border-radius:10px; background:#35a7ff; color:#17244c; text-decoration:none; font-size:11px; font-weight:850; }
 .android-first-visit-prompt .android-prompt-close { position:absolute; top:9px; right:10px; width:27px; height:27px; border:1px solid rgba(255,255,255,.22); border-radius:50%; background:transparent; color:#fff; font-size:18px; cursor:pointer; }
 @media(max-width:640px) { .android-first-visit-prompt { right:14px; bottom:14px; width:calc(100vw - 28px); padding:16px; } }
+
+
+/* Shared Android release notice (website) */
+.android-release-notice { position:fixed; z-index:125; right:20px; bottom:20px; width:min(360px,calc(100vw - 28px)); display:flex; flex-direction:column; gap:9px; padding:19px; border:1px solid rgba(53,167,255,.28); border-radius:17px; background:#25205b; color:#fff; box-shadow:0 18px 48px rgba(18,22,60,.28); }
+.android-release-kicker { color:#83c9ff; font-size:9px; font-weight:850; letter-spacing:.14em; }
+.android-release-notice strong { padding-right:20px; color:#fff; font:800 16px/1.35 Manrope,Arial,sans-serif; }
+.android-release-notice>span:not(.android-release-kicker) { color:#d4d6eb; font-size:11px; line-height:1.6; }
+.android-release-notice>a { min-height:42px; display:flex; align-items:center; justify-content:center; gap:8px; margin-top:3px; border-radius:10px; background:#35a7ff; color:#17244c; text-decoration:none; font-size:11px; font-weight:850; }
+.android-release-close { position:absolute; top:9px; right:10px; width:27px; height:27px; border:1px solid rgba(255,255,255,.22); border-radius:50%; background:transparent; color:#fff; font-size:18px; cursor:pointer; }
+@media(max-width:640px) { .android-release-notice { right:14px; bottom:14px; width:calc(100vw - 28px); padding:16px; } }
