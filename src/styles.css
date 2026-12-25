@@ -1207,7 +1207,7 @@ button { cursor: pointer; }
 .companion-editor-card { display:grid; gap:16px; padding:19px; border:1px solid #e1e8ed; border-radius:14px; background:#fff; }
 .companion-label { display:flex; flex-direction:column; gap:7px; color:#334d65; font-size:10px; font-weight:800; }
 .companion-label>span { color:#8b98a5; font-size:9px; font-weight:600; }
-.companion-label input,.companion-label textarea,.companion-label select,.companion-question-editor>input,.companion-section-title { width:100%; min-width:0; border:1px solid #dce5eb; border-radius:9px; outline:none; background:#fff; color:#2d465e; font:500 11px/1.6 inherit; }
+.companion-label input,.companion-label textarea,.companion-label select,.companion-question-editor>input,.companion-section-title { width:100%; min-width:0; border:1px solid #dce5eb; border-radius:9px; outline:none; background:#fff; color:#2d465e; font-size:11px; font-family:inherit; line-height:1.6; }
 .companion-label input,.companion-label select { min-height:40px; padding:0 11px; }
 .companion-label textarea { padding:10px 11px; resize:vertical; }
 .companion-label input:focus,.companion-label textarea:focus,.companion-label select:focus,.companion-question-editor>input:focus,.companion-section-title:focus { border-color:#7ba995; box-shadow:0 0 0 3px rgba(15,128,95,.08); }
