@@ -29,6 +29,9 @@ jobs:
           gradle-version: "8.7"
       - name: Build debug APK
         run: gradle --no-daemon -p android :app:assembleDebug
+        env:
+          EDGE_VERSION_CODE: ${{ github.run_number }}
+          EDGE_VERSION_NAME: 0.1.${{ github.run_number }}-dev
       - name: Upload test APK artifact
         uses: actions/upload-artifact@v4
         with:
