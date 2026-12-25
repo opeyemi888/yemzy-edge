@@ -27,20 +27,42 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
-      - name: Build debug APK
+      - name: Prepare stable signing key (when configured)
+        if: ${{ secrets.EDGE_SIGNING_KEY_BASE64 != '' }}
+        env:
+          EDGE_SIGNING_KEY_BASE64: ${{ secrets.EDGE_SIGNING_KEY_BASE64 }}
+        run: |
+          echo "$EDGE_SIGNING_KEY_BASE64" | base64 --decode > android/edge-upload-key.jks
+      - name: Build signed release APK
+        if: ${{ secrets.EDGE_SIGNING_KEY_BASE64 != '' }}
+        run: gradle --no-daemon -p android :app:assembleRelease
+        env:
+          EDGE_VERSION_CODE: ${{ github.run_number }}
+          EDGE_VERSION_NAME: 0.1.${{ github.run_number }}-dev
+          EDGE_SIGNING_STORE_PASSWORD: ${{ secrets.EDGE_SIGNING_STORE_PASSWORD }}
+          EDGE_SIGNING_KEY_ALIAS: ${{ secrets.EDGE_SIGNING_KEY_ALIAS }}
+          EDGE_SIGNING_KEY_PASSWORD: ${{ secrets.EDGE_SIGNING_KEY_PASSWORD }}
+      - name: Build debug APK (until stable signing is configured)
+        if: ${{ secrets.EDGE_SIGNING_KEY_BASE64 == '' }}
         run: gradle --no-daemon -p android :app:assembleDebug
         env:
           EDGE_VERSION_CODE: ${{ github.run_number }}
           EDGE_VERSION_NAME: 0.1.${{ github.run_number }}-dev
+      - name: Prepare public APK
+        run: |
+          mkdir -p android/dist
+          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk android/dist/yemzy-edge-android.apk
+          else
+            cp android/app/build/outputs/apk/debug/app-debug.apk android/dist/yemzy-edge-android.apk
+          fi
       - name: Upload test APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: yemzy-edge-android-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: yemzy-edge-android
+          path: android/dist/yemzy-edge-android.apk
           if-no-files-found: error
           retention-days: 14
-      - name: Prepare public APK filename
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/yemzy-edge-android.apk
       - name: Publish public development APK download
         uses: softprops/action-gh-release@v2
         with:
@@ -49,9 +71,10 @@ jobs:
           body: |
             versionCode=${{ github.run_number }}
             versionName=0.1.${{ github.run_number }}-dev
+            signing=${{ secrets.EDGE_SIGNING_KEY_BASE64 != '' && 'stable' || 'debug-temporary' }}
           prerelease: true
           make_latest: false
           overwrite_files: true
-          files: android/app/build/outputs/apk/debug/yemzy-edge-android.apk
+          files: android/dist/yemzy-edge-android.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
