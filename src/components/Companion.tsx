@@ -332,7 +332,7 @@ export default function Companion({ userId }: { userId: string }) {
       id: makeId(),
       questions: (section.questions || []).map((question) => ({ ...question, id: makeId() })),
     })));
-    setRiskRulesText((companion.definition?.risk_rules || []).join("\\n"));
+    setRiskRulesText((companion.definition?.risk_rules || []).join("\n"));
     setError("");
     setNotice("");
     setView("editor");
