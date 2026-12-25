@@ -6,6 +6,7 @@ import AddTradeJournal from "./components/AddTradeJournal";
 import TradeHistory from "./components/TradeHistory";
 import TradingCalendar from "./components/TradingCalendar";
 import MarketWorkspace from "./components/MarketWorkspace";
+import TradingPlans from "./components/TradingPlans";
 
 type AuthMode = "login" | "signup" | "recovery";
 type Section = "Home" | "Markets" | "Plans" | "Journal" | "More";
@@ -402,6 +403,8 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
 
         {active === "Journal" ? (
           <div className="dashboard-content"><JournalWorkspace page={journalPage} onNavigate={selectJournalPage} onBack={() => selectJournalPage("overview")} /></div>
+        ) : active === "Plans" ? (
+          <div className="dashboard-content"><TradingPlans userId={session.user.id} /></div>
         ) : active === "Markets" ? (
           <div className="dashboard-content"><MarketWorkspace page={marketPage} symbol={marketSymbol} userId={session.user.id} onNavigate={onNavigateRoute} /></div>
         ) : active === "Home" ? (
@@ -452,7 +455,7 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
               <button className="workspace-card plan-card" type="button" onClick={() => selectSection("Plans")}>
                 <span className="workspace-icon">▤</span><span className="card-arrow">↗</span>
                 <strong>Trading plans</strong><span className="workspace-description">Create a clear plan before your next trade.</span>
-                <span className="workspace-state">Coming soon</span>
+                <span className="workspace-state">Open trading plans</span>
               </button>
               <button className="workspace-card market-card" type="button" onClick={() => selectSection("Markets")}>
                 <span className="workspace-icon">⌁</span><span className="card-arrow">↗</span>
