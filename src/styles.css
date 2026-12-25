@@ -1040,3 +1040,119 @@ button { cursor: pointer; }
 .trade-upload-field > label em { margin-left:5px; color:#9293a5; font-size:8px; font-style:normal; font-weight:500; }
 
 .edge-calendar-legend i.is-mixed { background:#b7791f; }
+
+
+/* YEMZY EDGE — trader-authored, AI-interpreted trading plans */
+.plans-page { width:100%; max-width:1240px; margin:0 auto; padding:8px 0 56px; color:#172f4b; }
+.plans-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:24px; margin:0 0 26px; }
+.plans-heading h1,.plans-editor-heading h1 { margin:8px 0 9px; color:#142b4a; font-size:clamp(28px,3.2vw,39px); line-height:1.12; letter-spacing:-.045em; }
+.plans-heading p,.plans-editor-heading>p { max-width:680px; margin:0; color:#64748b; font-size:13px; line-height:1.75; }
+.plans-primary-button,.plans-secondary-button { min-height:43px; display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:0 17px; border:1px solid #142b4a; border-radius:10px; background:#142b4a; color:#fff; font-size:12px; font-weight:750; cursor:pointer; transition:transform .16s ease,background .16s ease,box-shadow .16s ease; white-space:nowrap; }
+.plans-primary-button:hover { background:#1c3b60; box-shadow:0 6px 16px rgba(20,43,74,.14); transform:translateY(-1px); }
+.plans-primary-button:disabled,.plans-secondary-button:disabled { opacity:.5; cursor:not-allowed; transform:none; box-shadow:none; }
+.plans-secondary-button { border-color:#d8e1e9; background:#fff; color:#29435f; }
+.plans-secondary-button:hover { background:#f4f7fa; }
+.plans-principle { display:flex; align-items:flex-start; gap:14px; padding:19px 21px; border:1px solid #dbe8e3; border-radius:15px; background:linear-gradient(110deg,#f1f8f5,#f8fbfa); }
+.plans-principle-icon { width:36px; height:36px; flex:0 0 36px; display:grid; place-items:center; border-radius:11px; background:#e0f0e8; color:#087653; font-size:18px; }
+.plans-principle strong { color:#173b31; font-size:13px; }
+.plans-principle p { margin:5px 0 0; color:#62776f; font-size:11px; line-height:1.65; }
+.plans-overview-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px; margin:20px 0 31px; }
+.plans-overview-stats article { min-height:94px; display:flex; flex-direction:column; gap:5px; padding:16px 18px; border:1px solid #e1e7ed; border-radius:13px; background:#fff; }
+.plans-overview-stats article>span { color:#68788a; font-size:9px; font-weight:800; letter-spacing:.09em; }
+.plans-overview-stats article strong { color:#142b4a; font-size:25px; line-height:1.15; }
+.plans-overview-stats article small { color:#8491a0; font-size:10px; }
+.plans-list-heading { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; margin-bottom:15px; }
+.plans-list-heading h2,.plan-writing-guide h2 { margin:5px 0 0; color:#142b4a; font-size:20px; letter-spacing:-.03em; }
+.plans-list-heading>span { color:#788699; font-size:10px; }
+.plans-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.trading-plan-card { min-width:0; padding:18px; border:1px solid #dfe6ed; border-radius:15px; background:#fff; box-shadow:0 4px 15px rgba(20,43,74,.035); }
+.trading-plan-card-top,.trading-plan-card-bottom { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.plan-status-pill { display:inline-flex; align-items:center; padding:5px 9px; border-radius:20px; background:#edf2f6; color:#536579; font-size:9px; font-weight:800; text-transform:capitalize; }
+.plan-status-pill.active { background:#e5f4ed; color:#08734f; }
+.plan-status-pill.paused { background:#fff3dc; color:#93600e; }
+.plan-status-pill.archived { background:#eef0f3; color:#6b7480; }
+.plan-version { color:#9aa5b1; font-size:8px; font-weight:800; letter-spacing:.08em; }
+.plan-card-open { width:100%; display:flex; flex-direction:column; gap:8px; margin:16px 0; padding:0; border:0; background:transparent; text-align:left; cursor:pointer; }
+.plan-card-open strong { color:#142b4a; font-size:17px; letter-spacing:-.02em; }
+.plan-card-open>span { display:-webkit-box; overflow:hidden; -webkit-line-clamp:3; -webkit-box-orient:vertical; color:#69788a; font-size:11px; line-height:1.7; }
+.trading-plan-card-bottom { padding-top:13px; border-top:1px solid #edf0f3; }
+.trading-plan-card-bottom>span { font-size:9px; font-weight:700; }
+.plan-confirmed { color:#08734f; }
+.plan-unconfirmed { color:#9b6a17; }
+.trading-plan-card-bottom button { padding:5px 0 5px 8px; border:0; background:transparent; color:#315c84; font-size:10px; font-weight:800; cursor:pointer; }
+.plans-empty { min-height:230px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:28px; border:1px dashed #d5dfe8; border-radius:16px; background:#fbfcfd; text-align:center; }
+.plans-empty-icon { width:48px; height:48px; display:grid; place-items:center; border-radius:15px; background:#edf2f7; color:#31506e; font-size:23px; }
+.plans-empty strong { color:#263f59; font-size:14px; }
+.plans-empty p { max-width:430px; margin:0 0 6px; color:#718095; font-size:11px; line-height:1.7; }
+.plans-loader { width:22px; height:22px; border:2px solid #dce5ec; border-top-color:#1b7658; border-radius:50%; animation:plans-spin .8s linear infinite; }
+@keyframes plans-spin { to { transform:rotate(360deg); } }
+.plans-message { margin:14px 0; padding:12px 14px; border:1px solid #d9e9e1; border-radius:10px; background:#f1f8f4; color:#236449; font-size:11px; line-height:1.6; }
+.plans-message.is-error { border-color:#f0d3d6; background:#fff5f5; color:#a33c46; }
+.plan-editor,.plan-review,.plan-detail { width:100%; }
+.plans-back-link { margin:0 0 23px; padding:5px 0; border:0; background:transparent; color:#536a82; font-size:11px; font-weight:750; cursor:pointer; }
+.plans-editor-heading { margin-bottom:24px; }
+.plans-field-label { display:flex; align-items:center; gap:9px; margin:0 0 8px; color:#30465e; font-size:11px; font-weight:800; }
+.plans-field-label>span { color:#8995a3; font-size:9px; font-weight:600; }
+.plans-text-input,.plans-writing-area,.plan-review-field textarea { width:100%; border:1px solid #dce4eb; border-radius:10px; background:#fff; color:#253c54; outline:none; transition:border-color .15s ease,box-shadow .15s ease; }
+.plans-text-input { height:43px; margin-bottom:20px; padding:0 13px; font-size:12px; }
+.plans-writing-area { min-height:280px; resize:vertical; padding:15px; font:12px/1.8 inherit; font-family:inherit; }
+.plans-text-input:focus,.plans-writing-area:focus,.plan-review-field textarea:focus { border-color:#7c9ab5; box-shadow:0 0 0 3px rgba(49,92,132,.09); }
+.plans-text-input::placeholder,.plans-writing-area::placeholder,.plan-review-field textarea::placeholder { color:#a1acb8; }
+.plan-writing-layout { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(245px,.85fr); align-items:start; gap:20px; }
+.plan-writing-main { min-width:0; }
+.plans-writing-footer { display:flex; justify-content:space-between; gap:12px; margin-top:7px; color:#8995a3; font-size:9px; }
+.plans-editor-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; margin-top:20px; }
+.plan-writing-guide { padding:19px; border:1px solid #e0e7ed; border-radius:14px; background:#f8fafc; }
+.plan-writing-guide h2 { font-size:17px; }
+.plan-writing-guide>p { margin:7px 0 14px; color:#718095; font-size:10px; line-height:1.6; }
+.plan-guide-item { display:flex; align-items:flex-start; gap:10px; padding:11px 0; border-top:1px solid #e8edf1; }
+.plan-guide-item>span { color:#91a0af; font-size:9px; font-weight:800; }
+.plan-guide-item strong { color:#344c64; font-size:10px; }
+.plan-guide-item p { margin:4px 0 0; color:#788697; font-size:9px; line-height:1.55; }
+.plan-review-summary { display:flex; gap:12px; padding:17px; border:1px solid #dce8e2; border-radius:13px; background:#f3f8f5; }
+.plan-review-summary>span { color:#13815e; font-size:19px; }
+.plan-review-summary strong { color:#1e4939; font-size:12px; }
+.plan-review-summary p { margin:5px 0 0; color:#5d7469; font-size:11px; line-height:1.65; }
+.plan-review-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:17px; }
+.plan-review-field { min-width:0; display:flex; flex-direction:column; gap:8px; padding:13px; border:1px solid #e1e7ed; border-radius:12px; background:#fff; }
+.plan-review-field-top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.plan-review-field-top strong { color:#344b62; font-size:10px; }
+.interpretation-state { padding:4px 6px; border-radius:20px; background:#eef1f4; color:#69798a; font-size:8px; white-space:nowrap; }
+.interpretation-state.found { background:#e8f5ee; color:#08734f; }
+.interpretation-state.unclear { background:#fff3dd; color:#94600c; }
+.plan-review-field textarea { min-height:55px; padding:9px; resize:vertical; font:11px/1.6 inherit; font-family:inherit; }
+.plan-evidence { color:#8793a0; font-size:8px; line-height:1.5; }
+.plan-clarifications { margin-top:16px; padding:15px; border:1px solid #f0dfbd; border-radius:12px; background:#fffaf0; }
+.plan-clarifications>strong { color:#805715; font-size:11px; }
+.plan-clarifications p,.plan-clarifications li { color:#7e6a48; font-size:10px; line-height:1.65; }
+.plan-clarifications ul { margin:7px 0 0; padding-left:18px; }
+.plan-original-preview { margin-top:18px; padding:17px; border:1px solid #e0e6ed; border-radius:12px; background:#f8fafc; }
+.plan-original-preview p { margin:9px 0 0; color:#52657a; font-size:11px; line-height:1.8; white-space:pre-wrap; overflow-wrap:anywhere; }
+.plan-detail-controls { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0 0 18px; }
+.plan-detail-controls button { min-height:31px; padding:0 10px; border:1px solid #dce4eb; border-radius:8px; background:#fff; color:#435b73; font-size:9px; font-weight:750; cursor:pointer; }
+.plan-detail-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:14px; }
+.plan-detail-fields article { min-width:0; display:flex; flex-direction:column; gap:7px; padding:13px; border:1px solid #e3e9ef; border-radius:10px; background:#fff; }
+.plan-detail-fields article span { color:#718095; font-size:9px; font-weight:750; }
+.plan-detail-fields article strong { color:#263f58; font-size:11px; line-height:1.6; overflow-wrap:anywhere; }
+@media(max-width:820px) {
+ .plan-writing-layout { grid-template-columns:1fr; }
+ .plan-writing-guide { order:2; }
+}
+@media(max-width:640px) {
+ .plans-page { padding:0 0 38px; }
+ .plans-heading { flex-direction:column; gap:15px; }
+ .plans-heading>.plans-primary-button { width:100%; }
+ .plans-principle { padding:15px; }
+ .plans-overview-stats { gap:8px; }
+ .plans-overview-stats article { min-height:84px; padding:12px 10px; }
+ .plans-overview-stats article strong { font-size:21px; }
+ .plans-overview-stats article>span { font-size:8px; }
+ .plans-overview-stats article small { font-size:8px; }
+ .plans-grid { grid-template-columns:1fr; }
+ .plan-review-grid,.plan-detail-fields { grid-template-columns:1fr; }
+ .plans-editor-actions { flex-direction:column-reverse; }
+ .plans-editor-actions button { width:100%; }
+ .plans-writing-area { min-height:230px; }
+ .plan-writing-guide { padding:15px; }
+ .plans-list-heading h2 { font-size:18px; }
+}
