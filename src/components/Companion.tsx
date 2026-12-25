@@ -88,6 +88,7 @@ function formatDate(value: string) {
 function FloatingCompanion({ children, progress }: { children: ReactNode; progress: string }) {
   const [pipWindow, setPipWindow] = useState<Window | null>(null);
   const [unsupported, setUnsupported] = useState(false);
+  useEffect(() => () => { if (pipWindow && !pipWindow.closed) pipWindow.close(); }, [pipWindow]);
   const [expanded, setExpanded] = useState(false);
   const [position, setPosition] = useState(() => {
     try { return JSON.parse(window.localStorage.getItem("yemzy-edge-companion-pip-position") || '{"x":16,"y":16}') as {x:number;y:number}; }
