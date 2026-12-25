@@ -1284,7 +1284,7 @@ button { cursor: pointer; }
 .companion-pip-bubble span { font:900 18px Manrope,sans-serif; }.companion-pip-bubble small { font-size:8px; font-weight:800; }
 .companion-pip-panel { position:absolute; z-index:2; width:min(330px,calc(100vw - 16px)); max-height:calc(100vh - 16px); display:flex; flex-direction:column; overflow:hidden; border:1px solid #dce6e2; border-radius:15px; background:#fff; box-shadow:0 12px 35px rgba(17,39,50,.2); }
 .companion-pip-drag { min-height:39px; display:flex; align-items:center; justify-content:space-between; padding:0 11px; background:#f4f8f6; color:#365c4b; font-size:9px; font-weight:800; touch-action:none; cursor:grab; }
-.companion-pip-drag>span { display:flex; align-items:center; gap:8px; }.companion-pip-drag button { width:25px; height:25px; border:1px solid #dce7e1; border-radius:7px; background:#fff; color:#476455; font-size:17px; cursor:pointer; }
+.companion-pip-drag>span { display:flex; align-items:center; gap:8px; }.companion-pip-controls { display:flex; gap:5px; }.companion-pip-drag button { width:25px; height:25px; border:1px solid #dce7e1; border-radius:7px; background:#fff; color:#476455; font-size:17px; cursor:pointer; }.companion-pip-drag button:last-child { color:#a34b52; }
 .companion-pip-scroll { overflow:auto; padding:10px; }
 .companion-pip-card { color:#314b61; }
 .companion-pip-heading { display:flex; flex-direction:column; gap:6px; padding:3px 2px 12px; }
