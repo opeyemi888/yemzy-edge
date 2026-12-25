@@ -115,7 +115,7 @@ public class MainActivity extends Activity {
                 String releaseBody = release.optString("body", "");
                 Matcher versionMatcher = Pattern.compile("(?m)^versionCode=(\\d+)\\s*$").matcher(releaseBody);
                 if (!versionMatcher.find()) return;
-                if (!releaseBody.matches("(?s).*^signing=stable\\s*$.*")) return;
+                if (!Pattern.compile("(?m)^signing=stable\\s*$").matcher(releaseBody).find()) return;
                 int latestVersion = Integer.parseInt(versionMatcher.group(1));
                 String apkUrl = null;
                 org.json.JSONArray assets = release.optJSONArray("assets");
