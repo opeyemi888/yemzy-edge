@@ -1222,14 +1222,21 @@ button { cursor: pointer; }
 .companion-section-top { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; color:#9aa6b1; font-size:8px; font-weight:800; letter-spacing:.1em; }
 .companion-section-top button { border:0; background:transparent; color:#a16d70; font-size:9px; cursor:pointer; }
 .companion-section-title { min-height:37px; margin-bottom:12px; padding:0 10px; font-weight:800; }
-.companion-question-editor { display:grid; grid-template-columns:24px minmax(0,1fr) auto 24px; align-items:center; gap:8px; margin:8px 0; }
+.companion-question-editor { display:grid; grid-template-columns:24px minmax(0,1fr) auto 46px 24px; align-items:center; gap:8px; margin:8px 0; }
 .companion-question-number { width:23px; height:23px; display:grid; place-items:center; border-radius:7px; background:#f1f5f7; color:#718397; font-size:9px; font-weight:800; }
 .companion-question-editor>input { min-height:37px; padding:0 10px; }
 .companion-required-toggle { display:flex; align-items:center; gap:5px; color:#6d7e8d; font-size:8px; white-space:nowrap; }
 .companion-required-toggle input { accent-color:#0f805f; }
+.companion-question-controls { display:flex; align-items:center; gap:3px; }
+.companion-question-controls button,.companion-section-actions button { min-width:22px; height:24px; padding:0 5px; border:1px solid #e1e8ed; border-radius:6px; background:#fff; color:#65798b; font-size:10px; cursor:pointer; }
 .companion-remove-question { width:24px; height:24px; border:0; border-radius:6px; background:#fff2f2; color:#a34b52; font-size:16px; cursor:pointer; }
+.companion-section-actions { display:flex; align-items:center; gap:5px; }
+.companion-section-actions button:last-child { border-color:#f0dfe0; color:#a16d70; }
 .companion-add-question { margin:7px 0 0 31px; padding:6px 0; border:0; background:transparent; color:#0f805f; font-size:9px; font-weight:800; cursor:pointer; }
 .companion-risk-editor { margin-top:14px; }
+.companion-override-card { display:flex; flex-direction:column; align-items:flex-start; gap:10px; margin-top:14px; padding:15px; border:1px solid #eedbb7; border-radius:12px; background:#fffaf0; }
+.companion-override-card .companion-label { width:100%; }
+.companion-override-card .companion-label textarea { width:100%; border:1px solid #e9dfca; border-radius:8px; padding:10px; color:#4c5c66; font:inherit; font-size:10px; resize:vertical; }
 .companion-risk-editor>p { margin:0; color:#81909d; font-size:9px; line-height:1.6; }
 .companion-editor-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:9px; margin-top:16px; }
 .companion-session-top { display:flex; align-items:center; justify-content:space-between; gap:12px; }
