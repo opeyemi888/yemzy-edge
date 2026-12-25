@@ -297,7 +297,7 @@ export default function Companion({ userId }: { userId: string }) {
     setBusy(true);
     setError("");
     setNotice("");
-    const { data, error: saveError } = await supabase.rpc("save_edge_companion", {
+    const { error: saveError } = await supabase.rpc("save_edge_companion", {
       p_companion_id: editing?.id || null,
       p_name: name.trim(),
       p_description: description.trim(),
