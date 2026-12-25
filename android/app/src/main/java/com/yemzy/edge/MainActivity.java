@@ -1,6 +1,10 @@
 package com.yemzy.edge;
 
 import android.app.Activity;
+import android.app.DownloadManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.Manifest;
@@ -11,6 +15,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Gravity;
@@ -39,9 +44,21 @@ public class MainActivity extends Activity {
     private WebView webView;
     private View splashView;
     private boolean activationPending = false;
+    private boolean installSettingsPending = false;
+    private final BroadcastReceiver downloadReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (!DownloadManager.ACTION_DOWNLOAD_COMPLETE.equals(intent.getAction())) return;
+            long completedId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
+            long expectedId = getSharedPreferences("edge_android_updates", MODE_PRIVATE).getLong("pending_download_id", -1L);
+            if (completedId == expectedId) continueApkInstall(completedId);
+        }
+    };
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        IntentFilter downloadFilter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(downloadReceiver, downloadFilter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(downloadReceiver, downloadFilter);
         getWindow().setStatusBarColor(Color.rgb(37, 32, 91));
         getWindow().setNavigationBarColor(Color.rgb(37, 32, 91));
 
@@ -99,27 +116,116 @@ public class MainActivity extends Activity {
                 Matcher versionMatcher = Pattern.compile("(?m)^versionCode=(\\d+)\\s*$").matcher(releaseBody);
                 if (!versionMatcher.find()) return;
                 int latestVersion = Integer.parseInt(versionMatcher.group(1));
+                String apkUrl = null;
+                org.json.JSONArray assets = release.optJSONArray("assets");
+                if (assets != null) {
+                    for (int i = 0; i < assets.length(); i++) {
+                        JSONObject asset = assets.optJSONObject(i);
+                        if (asset != null && "yemzy-edge-android.apk".equals(asset.optString("name"))) {
+                            apkUrl = asset.optString("browser_download_url", null);
+                            break;
+                        }
+                    }
+                }
+                if (apkUrl == null) return;
                 int installedVersion = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
                 if (latestVersion <= installedVersion || isFinishing()) return;
-
+                final String downloadUrl = apkUrl;
                 runOnUiThread(() -> new AlertDialog.Builder(MainActivity.this)
                     .setTitle("YEMZY EDGE update available")
-                    .setMessage("A newer version of YEMZY EDGE is ready. Download the update to get the latest Android improvements.")
+                    .setMessage("A newer Android version is ready. Tap Update to download it directly. Android will ask you to confirm the installation.")
                     .setNegativeButton("Not now", (dialog, which) -> {})
-                    .setPositiveButton("Download update", (dialog, which) -> {
-                        Intent download = new Intent(Intent.ACTION_VIEW,
-                            Uri.parse("https://opeyemi888.github.io/yemzy-edge/dev/download/"));
-                        startActivity(download);
-                    })
+                    .setPositiveButton("Update", (dialog, which) -> downloadAndInstallApk(downloadUrl))
                     .show());
             } catch (Exception ignored) {
-                // Update checks are optional; EDGE remains usable when offline or GitHub is unavailable.
+                // Updates are optional; EDGE remains usable when offline or GitHub is unavailable.
             } finally {
                 if (connection != null) connection.disconnect();
             }
         });
         updateCheck.setName("EDGE-Update-Check");
         updateCheck.start();
+    }
+
+    private void downloadAndInstallApk(String apkUrl) {
+        try {
+            DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            if (manager == null) throw new IllegalStateException("Download service unavailable");
+            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(apkUrl));
+            request.setTitle("YEMZY EDGE update");
+            request.setDescription("Downloading the latest YEMZY EDGE Android app.");
+            request.setMimeType("application/vnd.android.package-archive");
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "yemzy-edge-update.apk");
+            long id = manager.enqueue(request);
+            getSharedPreferences("edge_android_updates", MODE_PRIVATE).edit().putLong("pending_download_id", id).apply();
+            Toast.makeText(this, "Downloading YEMZY EDGE update…", Toast.LENGTH_LONG).show();
+        } catch (Exception error) {
+            new AlertDialog.Builder(this)
+                .setTitle("Couldn't start the update")
+                .setMessage("Please check your internet connection and try again.")
+                .setPositiveButton("OK", null).show();
+        }
+    }
+
+    private void continueApkInstall(long downloadId) {
+        DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        if (manager == null) return;
+        DownloadManager.Query query = new DownloadManager.Query().setFilterById(downloadId);
+        android.database.Cursor cursor = manager.query(query);
+        if (cursor == null) return;
+        boolean successful = false;
+        try {
+            if (cursor.moveToFirst()) successful = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL;
+        } finally {
+            cursor.close();
+        }
+        if (!successful) {
+            Toast.makeText(this, "The update download did not complete. Please try again.", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            getSharedPreferences("edge_android_updates", MODE_PRIVATE).edit().putLong("pending_download_id", downloadId).apply();
+            installSettingsPending = true;
+            new AlertDialog.Builder(this)
+                .setTitle("Allow app updates")
+                .setMessage("Android needs your permission to install updates downloaded by YEMZY EDGE. Allow installs for this app on the next screen, then return here.")
+                .setNegativeButton("Not now", (dialog, which) -> {})
+                .setPositiveButton("Continue", (dialog, which) -> {
+                    Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()));
+                    startActivity(settings);
+                }).show();
+            return;
+        }
+
+        Uri apkUri = manager.getUriForDownloadedFile(downloadId);
+        if (apkUri == null) {
+            Toast.makeText(this, "The downloaded update could not be opened.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        Intent install = new Intent(Intent.ACTION_VIEW);
+        install.setDataAndType(apkUri, "application/vnd.android.package-archive");
+        install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(install);
+        } catch (Exception error) {
+            Toast.makeText(this, "Android couldn't open the installer. Please try again.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void resumePendingApkInstall() {
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) return;
+        long id = getSharedPreferences("edge_android_updates", MODE_PRIVATE).getLong("pending_download_id", -1L);
+        if (id > 0) {
+            installSettingsPending = false;
+            continueApkInstall(id);
+        }
+    }
+
+    @Override protected void onDestroy() {
+        try { unregisterReceiver(downloadReceiver); } catch (Exception ignored) {}
+        super.onDestroy();
     }
 
     private View createBrandedSplash() {
@@ -220,6 +326,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (activationPending && Settings.canDrawOverlays(this)) startOverlay();
+        if (installSettingsPending) resumePendingApkInstall();
     }
 
     @Override public void onBackPressed() {
