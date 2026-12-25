@@ -7,7 +7,9 @@
     <application
         android:allowBackup="false"
         android:label="YEMZY EDGE"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:icon="@drawable/edge_icon"
+        android:roundIcon="@drawable/edge_icon"
+        android:theme="@style/EdgeTheme"
         android:usesCleartextTraffic="false">
         <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
