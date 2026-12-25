@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { supabase } from "../lib/supabase";
 
@@ -84,9 +84,33 @@ function formatDate(value: string) {
   return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
-function FloatingCompanion({ children }: { children: React.ReactNode }) {
+function FloatingCompanion({ children, progress }: { children: ReactNode; progress: string }) {
   const [pipWindow, setPipWindow] = useState<Window | null>(null);
   const [unsupported, setUnsupported] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [position, setPosition] = useState(() => {
+    try { return JSON.parse(window.localStorage.getItem("yemzy-edge-companion-pip-position") || '{"x":16,"y":16}') as {x:number;y:number}; }
+    catch { return { x: 16, y: 16 }; }
+  });
+  const dragOrigin = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+
+  function startDrag(event: PointerEvent<HTMLElement>) {
+    dragOrigin.current = { x: event.clientX, y: event.clientY, left: position.x, top: position.y };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  }
+
+  function moveDrag(event: PointerEvent<HTMLElement>) {
+    if (!dragOrigin.current || !pipWindow) return;
+    const next = {
+      x: Math.max(8, Math.min(pipWindow.innerWidth - 64, dragOrigin.current.left + event.clientX - dragOrigin.current.x)),
+      y: Math.max(8, Math.min(pipWindow.innerHeight - 64, dragOrigin.current.top + event.clientY - dragOrigin.current.y)),
+    };
+    setPosition(next);
+    window.localStorage.setItem("yemzy-edge-companion-pip-position", JSON.stringify(next));
+  }
+
+  function stopDrag() { dragOrigin.current = null; }
 
   async function openFloating() {
     const pip = (window as Window & {
@@ -116,7 +140,32 @@ function FloatingCompanion({ children }: { children: React.ReactNode }) {
         <span aria-hidden="true">↗</span> Open floating Companion
       </button>
       {unsupported && <p className="companion-inline-note">Floating mode isn't available in this browser. Keep this Companion open here or use a supported desktop browser.</p>}
-      {pipWindow && createPortal(<div className="companion-pip-content">{children}</div>, pipWindow.document.body)}
+      {pipWindow && createPortal(
+        <div className="companion-pip-stage">
+          {expanded ? (
+            <section className="companion-pip-panel" style={{ left: Math.min(position.x, Math.max(8, pipWindow.innerWidth - 340)), top: Math.min(position.y, Math.max(8, pipWindow.innerHeight - 480)) }}>
+              <header className="companion-pip-drag" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag}>
+                <span><i /> YEMZY EDGE · {progress}</span>
+                <button type="button" onClick={() => setExpanded(false)} aria-label="Collapse Companion">−</button>
+              </header>
+              <div className="companion-pip-scroll">{children}</div>
+            </section>
+          ) : (
+            <button
+              type="button"
+              className="companion-pip-bubble"
+              style={{ left: position.x, top: position.y }}
+              onPointerDown={startDrag}
+              onPointerMove={moveDrag}
+              onPointerUp={stopDrag}
+              onPointerCancel={stopDrag}
+              onClick={() => setExpanded(true)}
+              aria-label="Expand YEMZY EDGE Companion"
+            ><span>Y</span><small>{progress}</small></button>
+          )}
+        </div>,
+        pipWindow.document.body
+      )}
     </>
   );
 }
@@ -448,7 +497,7 @@ export default function Companion({ userId }: { userId: string }) {
           <div className="companion-risk-list"><span className="section-kicker">YOUR RISK & DISCIPLINE REMINDERS</span>{snapshot.definition.risk_rules?.map((rule, index) => <p key={index}><span>◇</span>{rule}</p>)}</div>
         )}
         <div className="companion-session-actions">
-          <FloatingCompanion>
+          <FloatingCompanion progress={`${answeredCount}/${currentQuestions.length}`}>
             <div className="companion-pip-card">
               <div className="companion-pip-heading"><span className="companion-active-pill"><i /> Active</span><strong>{snapshot.name}</strong><small>{answeredCount}/{currentQuestions.length} questions answered</small></div>
               {sectionsForSession.map((section) => <div className="companion-pip-section" key={section.id}><strong>{section.title}</strong>{section.questions.map((question) => <div className="companion-pip-question" key={question.id}><span>{question.prompt}</span><div>{(["yes", "no", "not_yet"] as const).map((choice) => <button key={choice} type="button" className={answers[question.id]?.answer === choice ? "selected" : ""} onClick={() => void recordAnswer(question, choice)}>{choice === "yes" ? "Yes" : choice === "no" ? "No" : "Wait"}</button>)}</div></div>)}</div>)}
