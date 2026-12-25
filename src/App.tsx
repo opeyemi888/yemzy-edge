@@ -483,7 +483,7 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
               <div className="activity-heading"><div><span className="section-kicker">YOUR PROGRESS</span><h2>Recent activity</h2></div><span className="quiet-pill">No activity yet</span></div>
               <div className="empty-activity"><span className="empty-symbol">⌁</span><div><strong>Your trading story starts here.</strong><p>When you begin using EDGE tools, your recent activity will appear here. No sample trades or made-up performance figures.</p></div></div>
             </section>
-            <footer className="dashboard-footer"><span>© {new Date().getFullYear()} YEMZY TECHNOLOGY</span><span>Built for deliberate traders.</span></footer>
+            <footer className="dashboard-footer"><span>© {new Date().getFullYear()} YEMZY TECHNOLOGY</span><a className="android-download-link" href={`${import.meta.env.BASE_URL}download/`}>Download Android app</a><span>Built for deliberate traders.</span></footer>
           </div>
         ) : (
           <div className="dashboard-content"><ComingSoon section={active} onHome={() => selectSection("Home")} /></div>
@@ -654,7 +654,7 @@ export default function App() {
           <div className="secure-note"><span className="secure-icon" aria-hidden="true">◇</span><span>Your trading journey. Your data. Your control.</span></div>
           <p className="demo-note">Connected to YEMZY EDGE secure authentication.</p>
         </div>
-        <footer className="auth-footer"><span>Built for deliberate traders.</span><span>YEMZY EDGE <i>•</i> V 0.1</span></footer>
+        <footer className="auth-footer"><span>Built for deliberate traders.</span><a className="android-download-link" href={`${import.meta.env.BASE_URL}download/`}>Download Android app</a><span>YEMZY EDGE <i>•</i> V 0.1</span></footer>
       </section>
     </main>
   );
