@@ -24,6 +24,13 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import org.json.JSONObject;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class MainActivity extends Activity {
     private static final int OVERLAY_REQUEST = 4201;
@@ -61,6 +68,53 @@ public class MainActivity extends Activity {
         shell.addView(splashView, new FrameLayout.LayoutParams(-1, -1));
         setContentView(shell);
         webView.loadUrl(EDGE_URL);
+        checkForAndroidUpdate();
+    }
+
+    private void checkForAndroidUpdate() {
+        Thread updateCheck = new Thread(() -> {
+            HttpURLConnection connection = null;
+            try {
+                URL url = new URL("https://api.github.com/repos/opeyemi888/yemzy-edge/releases/tags/android-latest");
+                connection = (HttpURLConnection) url.openConnection();
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(8000);
+                connection.setReadTimeout(8000);
+                connection.setRequestProperty("Accept", "application/vnd.github+json");
+                connection.setRequestProperty("User-Agent", "YEMZY-EDGE-Android");
+                if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) return;
+                BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()));
+                StringBuilder response = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) response.append(line);
+                reader.close();
+
+                JSONObject release = new JSONObject(response.toString());
+                String releaseBody = release.optString("body", "");
+                Matcher versionMatcher = Pattern.compile("(?m)^versionCode=(\\d+)\\s*$").matcher(releaseBody);
+                if (!versionMatcher.find()) return;
+                int latestVersion = Integer.parseInt(versionMatcher.group(1));
+                int installedVersion = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+                if (latestVersion <= installedVersion || isFinishing()) return;
+
+                runOnUiThread(() -> new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("YEMZY EDGE update available")
+                    .setMessage("A newer version of YEMZY EDGE is ready. Download the update to get the latest Android improvements.")
+                    .setNegativeButton("Not now", (dialog, which) -> {})
+                    .setPositiveButton("Download update", (dialog, which) -> {
+                        Intent download = new Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://opeyemi888.github.io/yemzy-edge/dev/download/"));
+                        startActivity(download);
+                    })
+                    .show());
+            } catch (Exception ignored) {
+                // Update checks are optional; EDGE remains usable when offline or GitHub is unavailable.
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        });
+        updateCheck.setName("EDGE-Update-Check");
+        updateCheck.start();
     }
 
     private View createBrandedSplash() {
