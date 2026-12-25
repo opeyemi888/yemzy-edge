@@ -177,8 +177,15 @@ public class CompanionOverlayService extends Service {
         root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
 
         panel = root;
-        WindowManager.LayoutParams params = overlayParams(dp(340), dp(500), Gravity.TOP | Gravity.END);
-        params.x = dp(10); params.y = dp(100);
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        int screenHeight = getResources().getDisplayMetrics().heightPixels;
+        int panelWidth = Math.max(dp(220), Math.min(dp(280), screenWidth - dp(48)));
+        int panelHeight = Math.max(dp(180), Math.min(dp(420), screenHeight - dp(120)));
+        int panelGravity = bubbleParams.x < screenWidth / 2
+            ? Gravity.TOP | Gravity.END
+            : Gravity.TOP | Gravity.START;
+        WindowManager.LayoutParams params = overlayParams(panelWidth, panelHeight, panelGravity);
+        params.x = dp(8); params.y = dp(88);
         final WindowManager.LayoutParams movableParams = params;
         title.setOnTouchListener(new View.OnTouchListener() {
             private float downX, downY;
