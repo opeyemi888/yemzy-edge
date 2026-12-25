@@ -23,6 +23,8 @@ export default function AndroidReleaseNotice() {
         const body = String(data.body || "");
         const codeMatch = body.match(/^versionCode=(\\d+)\\s*$/m);
         const nameMatch = body.match(/^versionName=(.+)$/m);
+        const signingMatch = body.match(/^signing=(.+)$/m);
+        if (signingMatch?.[1]?.trim() !== "stable") return;
         const apk = Array.isArray(data.assets)
           ? data.assets.find((asset: { name?: string }) => asset.name === "yemzy-edge-android.apk")
           : null;
