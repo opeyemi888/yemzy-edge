@@ -515,7 +515,7 @@ export default function App() {
   const [currentPath, setCurrentPath] = useState(getInitialPath);
   const [showAndroidPrompt, setShowAndroidPrompt] = useState(() => {
     try {
-      const isAndroidChrome = /Android/i.test(navigator.userAgent) && /Chrome/i.test(navigator.userAgent) && !/\\bwv\\b/i.test(navigator.userAgent);
+      const isAndroidChrome = /Android/i.test(navigator.userAgent) && /Chrome/i.test(navigator.userAgent) && !navigator.userAgent.includes("; wv");
       return isAndroidChrome && !window.localStorage.getItem("yemzy-edge-android-prompt-seen");
     } catch {
       return false;
@@ -656,6 +656,13 @@ export default function App() {
       </section>
       <section className="auth-panel">
         <header className="mobile-brand"><EdgeBrand /></header>
+        {showAndroidPrompt && <aside className="android-first-visit-prompt" role="dialog" aria-label="Download YEMZY EDGE for Android">
+          <button className="android-prompt-close" type="button" aria-label="Dismiss download invitation" onClick={() => setShowAndroidPrompt(false)}>×</button>
+          <span className="android-prompt-kicker">YEMZY EDGE FOR ANDROID</span>
+          <strong>Take your trading workspace with you.</strong>
+          <span>Download the Android app and use the floating Companion while you trade.</span>
+          <a href={`${import.meta.env.BASE_URL}download/`}>Download for Android <span aria-hidden="true">↗</span></a>
+        </aside>}
         <div className="auth-content">
           <div className="auth-heading">
             <span className="auth-kicker">{isSignup ? "START WITH A PLAN" : isRecovery ? "ACCOUNT RECOVERY" : "WELCOME BACK"}</span>
