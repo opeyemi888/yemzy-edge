@@ -95,9 +95,11 @@ public class CompanionOverlayService extends Service {
 
     private WindowManager.LayoutParams overlayParams(int width, int height, int gravity) {
         int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
-        return new WindowManager.LayoutParams(width, height, type,
+        WindowManager.LayoutParams params = new WindowManager.LayoutParams(width, height, type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT, gravity);
+            PixelFormat.TRANSLUCENT);
+        params.gravity = gravity;
+        return params;
     }
 
     private void showBubble() {
