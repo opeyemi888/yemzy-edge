@@ -15,6 +15,8 @@ permissions:
 jobs:
   build-android:
     runs-on: ubuntu-latest
+    env:
+      EDGE_SIGNING_KEY_BASE64: ${{ secrets.EDGE_SIGNING_KEY_BASE64 }}
     steps:
       - name: Check out development
         uses: actions/checkout@v4
@@ -28,9 +30,8 @@ jobs:
         with:
           gradle-version: "8.7"
       - name: Prepare stable signing key (when configured)
-        if: ${{ secrets.EDGE_SIGNING_KEY_BASE64 != '' }}
+        if: ${{ env.EDGE_SIGNING_KEY_BASE64 != '' }}
         env:
-          EDGE_SIGNING_KEY_BASE64: ${{ secrets.EDGE_SIGNING_KEY_BASE64 }}
         run: |
           echo "$EDGE_SIGNING_KEY_BASE64" | base64 --decode > android/edge-upload-key.jks
       - name: Build signed release APK
@@ -43,7 +44,7 @@ jobs:
           EDGE_SIGNING_KEY_ALIAS: ${{ secrets.EDGE_SIGNING_KEY_ALIAS }}
           EDGE_SIGNING_KEY_PASSWORD: ${{ secrets.EDGE_SIGNING_KEY_PASSWORD }}
       - name: Build debug APK (until stable signing is configured)
-        if: ${{ secrets.EDGE_SIGNING_KEY_BASE64 == '' }}
+        if: ${{ env.EDGE_SIGNING_KEY_BASE64 == '' }}
         run: gradle --no-daemon -p android :app:assembleDebug
         env:
           EDGE_VERSION_CODE: ${{ github.run_number }}
