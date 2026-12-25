@@ -149,7 +149,10 @@ function FloatingCompanion({ children, progress }: { children: ReactNode; progre
             <section className="companion-pip-panel" style={{ left: Math.min(position.x, Math.max(8, pipWindow.innerWidth - 340)), top: Math.min(position.y, Math.max(8, pipWindow.innerHeight - 480)) }}>
               <header className="companion-pip-drag" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag}>
                 <span><i /> YEMZY EDGE · {progress}</span>
-                <button type="button" onClick={() => setExpanded(false)} aria-label="Collapse Companion">−</button>
+                <span className="companion-pip-controls">
+                  <button type="button" onClick={() => setExpanded(false)} aria-label="Collapse Companion">−</button>
+                  <button type="button" onClick={() => { pipWindow.close(); setPipWindow(null); }} aria-label="Close floating Companion">×</button>
+                </span>
               </header>
               <div className="companion-pip-scroll">{children}</div>
             </section>
@@ -423,12 +426,13 @@ export default function Companion({ userId }: { userId: string }) {
   if (loading) return <section className="companion-page"><div className="companion-loading"><span className="companion-spinner" /> Loading your Companions…</div></section>;
 
   if (view === "editor") {
-    const confirmedPlans = plans.filter((plan) => plan.interpretation_status === "confirmed" && plan.status !== "archived");
+    const confirmedPlans = plans.filter((plan) => plan.interpretation_status === "confirmed" && plan.status === "active");
     return (
       <section className="companion-page">
         <button className="companion-back" type="button" onClick={() => setView("list")}>← Back to Companions</button>
         <div className="companion-heading"><div><span className="section-kicker">COMPANION STUDIO</span><h1>{editing ? "Edit your Companion" : "Create your Companion"}</h1><p>Build an interactive checklist from your own trading rules. EDGE will not invent conditions for you.</p></div></div>
         {error && <div className="companion-message is-error" role="alert">{error}</div>}
+        {activeSession && <div className="companion-message">Your current session keeps the Companion and plan versions it started with. Any changes you save here will apply to your next session.</div>}
         <div className="companion-editor-card">
           <label className="companion-label">Companion name<input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} placeholder="e.g. London Session Companion" /></label>
           <label className="companion-label">Description <span>Optional</span><textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={500} rows={2} placeholder="What should this Companion help you check?" /></label>
