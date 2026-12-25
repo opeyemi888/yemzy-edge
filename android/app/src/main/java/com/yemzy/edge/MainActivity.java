@@ -1,6 +1,7 @@
 package com.yemzy.edge;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.Manifest;
 import android.content.SharedPreferences;
@@ -41,11 +42,16 @@ public class MainActivity extends Activity {
                 if (Settings.canDrawOverlays(MainActivity.this)) {
                     startOverlay();
                 } else {
-                    activationPending = true;
-                    Toast.makeText(MainActivity.this, "Allow YEMZY EDGE to display over other apps to activate Companion.", Toast.LENGTH_LONG).show();
-                    Intent permission = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:" + getPackageName()));
-                    startActivityForResult(permission, OVERLAY_REQUEST);
+                    new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Enable your floating Companion")
+                        .setMessage("YEMZY EDGE needs permission to display its small draggable checklist bubble over other apps. It will only appear after you activate it, and you can stop it at any time.")
+                        .setNegativeButton("Not now", (dialog, which) -> {})
+                        .setPositiveButton("Continue", (dialog, which) -> {
+                            activationPending = true;
+                            Intent permission = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:" + getPackageName()));
+                            startActivityForResult(permission, OVERLAY_REQUEST);
+                        }).show();
                 }
             });
         }
