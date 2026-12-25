@@ -46,6 +46,9 @@ jobs:
         with:
           tag_name: android-latest
           name: YEMZY EDGE Android (Development)
+          body: |
+            versionCode=${{ github.run_number }}
+            versionName=0.1.${{ github.run_number }}-dev
           prerelease: true
           make_latest: false
           overwrite_files: true
