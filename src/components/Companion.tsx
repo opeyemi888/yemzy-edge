@@ -141,8 +141,13 @@ function FloatingCompanion({ children, progress }: { children: ReactNode; progre
 
   return (
     <>
+      {(window as Window & { EdgeAndroid?: { activateCompanion: () => void; deactivateCompanion: () => void } }).EdgeAndroid && (
+        <button className="companion-floating-launch" type="button" onClick={() => (window as Window & { EdgeAndroid?: { activateCompanion: () => void } }).EdgeAndroid?.activateCompanion()}>
+          <span aria-hidden="true">✦</span> Activate Android floating Companion
+        </button>
+      )}
       <button className="companion-floating-launch" type="button" onClick={() => void openFloating()}>
-        <span aria-hidden="true">↗</span> Open floating Companion
+        <span aria-hidden="true">↗</span> Open desktop floating Companion
       </button>
       {unsupported && <p className="companion-inline-note">Floating mode isn't available in this browser. Keep this Companion open here or use a supported desktop browser.</p>}
       {pipWindow && createPortal(
