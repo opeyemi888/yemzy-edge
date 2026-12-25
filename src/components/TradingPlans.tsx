@@ -197,14 +197,17 @@ export default function TradingPlans({ userId }: Props) {
   async function changePlanStatus(plan: TradingPlan, status: TradingPlan["status"]) {
     setBusy(true);
     setError("");
-    const { error: updateError } = await supabase
-      .from("trading_plans")
-      .update({ status })
-      .eq("id", plan.id)
-      .eq("user_id", userId);
+    const { error: updateError } = await supabase.rpc("save_trading_plan", {
+      p_plan_id: plan.id,
+      p_name: plan.name,
+      p_original_text: plan.original_text,
+      p_interpretation: plan.interpretation,
+      p_interpretation_status: plan.interpretation_status,
+      p_status: status,
+    });
     if (updateError) setError(updateError.message);
     else {
-      setSelectedPlan({ ...plan, status });
+      setSelectedPlan({ ...plan, status, version: plan.version + 1 });
       await loadPlans();
     }
     setBusy(false);
