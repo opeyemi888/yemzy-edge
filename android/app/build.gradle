@@ -2,6 +2,7 @@ plugins { id 'com.android.application' }
 
 def edgeBuildNumber = (System.getenv('EDGE_VERSION_CODE') ?: '1').toInteger()
 def edgeVersionName = System.getenv('EDGE_VERSION_NAME') ?: '0.1.0-dev'
+def edgeKeystore = rootProject.file('edge-upload-key.jks')
 
 android {
     namespace 'com.yemzy.edge'
@@ -12,5 +13,23 @@ android {
         targetSdk 35
         versionCode edgeBuildNumber
         versionName edgeVersionName
+    }
+
+    if (edgeKeystore.exists()) {
+        signingConfigs {
+            edgeRelease {
+                storeFile edgeKeystore
+                storePassword System.getenv('EDGE_SIGNING_STORE_PASSWORD')
+                keyAlias System.getenv('EDGE_SIGNING_KEY_ALIAS')
+                keyPassword System.getenv('EDGE_SIGNING_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (edgeKeystore.exists()) signingConfig signingConfigs.edgeRelease
+        }
     }
 }
