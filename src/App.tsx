@@ -8,6 +8,7 @@ import TradingCalendar from "./components/TradingCalendar";
 import MarketWorkspace from "./components/MarketWorkspace";
 import TradingPlans from "./components/TradingPlans";
 import Companion from "./components/Companion";
+import AndroidReleaseNotice from "./components/AndroidReleaseNotice";
 
 type AuthMode = "login" | "signup" | "recovery";
 type Section = "Home" | "Markets" | "Companion" | "Plans" | "Journal" | "More";
@@ -626,6 +627,7 @@ export default function App() {
   if (session) return (
     <>
       <Dashboard session={session} onLogout={handleLogout} route={routeFromPath(currentPath)} onNavigateRoute={navigateToRoute} />
+      <AndroidReleaseNotice />
       {showAndroidPrompt && <aside className="android-first-visit-prompt" role="dialog" aria-label="Download YEMZY EDGE for Android">
         <button className="android-prompt-close" type="button" aria-label="Dismiss download invitation" onClick={() => setShowAndroidPrompt(false)}>×</button>
         <span className="android-prompt-kicker">YEMZY EDGE FOR ANDROID</span>
