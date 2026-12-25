@@ -45,6 +45,7 @@ type SessionRecord = {
   started_at: string;
   ended_at: string | null;
 };
+type SessionEvent = { id: string; session_id: string; user_id: string; event_type: "rule_override"; message: string; created_at: string };
 type Answer = {
   id?: string;
   session_id: string;
@@ -182,6 +183,9 @@ export default function Companion({ userId }: { userId: string }) {
   const [companions, setCompanions] = useState<Companion[]>([]);
   const [activeSession, setActiveSession] = useState<SessionRecord | null>(null);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
+  const [events, setEvents] = useState<SessionEvent[]>([]);
+  const [historyEvents, setHistoryEvents] = useState<SessionEvent[]>([]);
+  const [overrideReason, setOverrideReason] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -222,12 +226,18 @@ export default function Companion({ userId }: { userId: string }) {
         .eq("session_id", session.id).order("answered_at", { ascending: true });
       if (answerError) setError(answerError.message);
       else setAnswers(Object.fromEntries(((data || []) as Answer[]).map((item) => [item.question_id, item])));
+      const { data: eventData, error: eventError } = await supabase.from("edge_companion_session_events")
+        .select("id,session_id,user_id,event_type,message,created_at")
+        .eq("session_id", session.id).order("created_at", { ascending: true });
+      if (eventError) setError(eventError.message);
+      else setEvents((eventData || []) as SessionEvent[]);
       if (session.linked_plan_id && session.plan_version) {
         const { data: latestPlan } = await supabase.from("trading_plans").select("version").eq("id", session.linked_plan_id).maybeSingle();
         setPlanChanged(Boolean(latestPlan && latestPlan.version !== session.plan_version));
       } else setPlanChanged(false);
     } else {
       setAnswers({});
+      setEvents([]);
       setPlanChanged(false);
       setView("list");
     }
@@ -288,6 +298,46 @@ export default function Companion({ userId }: { userId: string }) {
       : section));
   }
 
+  function moveQuestion(sectionId: string, questionId: string, direction: -1 | 1) {
+    setSections((current) => current.map((section) => {
+      if (section.id !== sectionId) return section;
+      const index = section.questions.findIndex((question) => question.id === questionId);
+      const nextIndex = index + direction;
+      if (index < 0 || nextIndex < 0 || nextIndex >= section.questions.length) return section;
+      const questions = [...section.questions];
+      [questions[index], questions[nextIndex]] = [questions[nextIndex], questions[index]];
+      return { ...section, questions };
+    }));
+  }
+
+  function moveSection(sectionId: string, direction: -1 | 1) {
+    setSections((current) => {
+      const index = current.findIndex((section) => section.id === sectionId);
+      const nextIndex = index + direction;
+      if (index < 0 || nextIndex < 0 || nextIndex >= current.length) return current;
+      const next = [...current];
+      [next[index], next[nextIndex]] = [next[nextIndex], next[index]];
+      return next;
+    });
+  }
+
+  function duplicateCompanion(companion: Companion) {
+    setEditing(null);
+    setName(`Copy of ${companion.name}`.slice(0, 80));
+    setDescription(companion.description || "");
+    setSourceMode(companion.source_mode);
+    setLinkedPlanId(companion.linked_plan_id || "");
+    setSections((companion.definition?.sections || []).map((section) => ({
+      ...section,
+      id: makeId(),
+      questions: (section.questions || []).map((question) => ({ ...question, id: makeId() })),
+    })));
+    setRiskRulesText((companion.definition?.risk_rules || []).join("\\n"));
+    setError("");
+    setNotice("");
+    setView("editor");
+  }
+
   async function saveCompanion() {
     const cleanSections = sections.map((section) => ({
       ...section,
@@ -339,6 +389,8 @@ export default function Companion({ userId }: { userId: string }) {
     else {
       setActiveSession(session as SessionRecord);
       setAnswers({});
+      setEvents([]);
+      setOverrideReason("");
       setPlanChanged(false);
       setView("session");
     }
@@ -361,6 +413,29 @@ export default function Companion({ userId }: { userId: string }) {
     setAnswers((current) => ({ ...current, [question.id]: record }));
   }
 
+  async function recordOverride() {
+    if (!activeSession) return;
+    if (overrideReason.trim().length < 5) {
+      setError("Add a short reason before recording a rule override.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    const { data, error: eventError } = await supabase.from("edge_companion_session_events").insert({
+      session_id: activeSession.id,
+      user_id: userId,
+      event_type: "rule_override",
+      message: overrideReason.trim(),
+    }).select("id,session_id,user_id,event_type,message,created_at").single();
+    if (eventError) setError(eventError.message);
+    else {
+      setEvents((current) => [...current, data as SessionEvent]);
+      setOverrideReason("");
+      setNotice("Your decision to override an unmet rule has been recorded. EDGE has not verified or placed a trade.");
+    }
+    setBusy(false);
+  }
+
   async function finishSession(status: "completed" | "cancelled" = "completed") {
     if (!activeSession) return;
     setBusy(true);
@@ -372,6 +447,8 @@ export default function Companion({ userId }: { userId: string }) {
     else {
       setActiveSession(null);
       setAnswers({});
+      setEvents([]);
+      setOverrideReason("");
       setPlanChanged(false);
       setView("list");
       setNotice(status === "completed" ? "Companion session completed. Your answers are saved in session history." : "Companion session cancelled. Your answers remain in history.");
@@ -383,6 +460,7 @@ export default function Companion({ userId }: { userId: string }) {
   async function openHistory() {
     setSelectedHistory(null);
     setHistoryAnswers([]);
+    setHistoryEvents([]);
     const { data, error: historyError } = await supabase.from("edge_companion_sessions")
       .select("id,companion_id,device_id,companion_version,companion_snapshot,linked_plan_id,plan_version,plan_snapshot,status,started_at,ended_at")
       .eq("user_id", userId).order("started_at", { ascending: false }).limit(100);
@@ -398,6 +476,11 @@ export default function Companion({ userId }: { userId: string }) {
       .eq("session_id", session.id).order("answered_at", { ascending: true });
     if (historyError) setError(historyError.message);
     else setHistoryAnswers((data || []) as Answer[]);
+    const { data: eventData, error: eventError } = await supabase.from("edge_companion_session_events")
+      .select("id,session_id,user_id,event_type,message,created_at")
+      .eq("session_id", session.id).order("created_at", { ascending: true });
+    if (eventError) setError(eventError.message);
+    else setHistoryEvents((eventData || []) as SessionEvent[]);
   }
 
   async function changeStatus(companion: Companion, status: "active" | "archived") {
@@ -420,7 +503,7 @@ export default function Companion({ userId }: { userId: string }) {
   const currentQuestions = useMemo(() => questionList(activeSession?.companion_snapshot.definition), [activeSession]);
   const requiredQuestions = currentQuestions.filter((question) => question.required);
   const requiredYes = requiredQuestions.filter((question) => answers[question.id]?.answer === "yes").length;
-  const allRequiredYes = requiredQuestions.length > 0 && requiredYes === requiredQuestions.length;
+  const allRequiredYes = requiredYes === requiredQuestions.length;
   const answeredCount = currentQuestions.filter((question) => answers[question.id]).length;
 
   if (loading) return <section className="companion-page"><div className="companion-loading"><span className="companion-spinner" /> Loading your Companions…</div></section>;
@@ -456,13 +539,14 @@ export default function Companion({ userId }: { userId: string }) {
         <div className="companion-sections">
           {sections.map((section, sectionIndex) => (
             <article className="companion-section-editor" key={section.id}>
-              <div className="companion-section-top"><span>SECTION {String(sectionIndex + 1).padStart(2, "0")}</span><button type="button" onClick={() => setSections((current) => current.length > 1 ? current.filter((item) => item.id !== section.id) : current)}>Remove section</button></div>
+              <div className="companion-section-top"><span>SECTION {String(sectionIndex + 1).padStart(2, "0")}</span><div className="companion-section-actions"><button type="button" onClick={() => moveSection(section.id, -1)} aria-label="Move section up">↑</button><button type="button" onClick={() => moveSection(section.id, 1)} aria-label="Move section down">↓</button><button type="button" onClick={() => setSections((current) => current.length > 1 ? current.filter((item) => item.id !== section.id) : current)}>Remove section</button></div></div>
               <input className="companion-section-title" value={section.title} onChange={(event) => updateSection(section.id, { title: event.target.value })} maxLength={80} aria-label="Section title" />
               {section.questions.map((question, questionIndex) => (
                 <div className="companion-question-editor" key={question.id}>
                   <span className="companion-question-number">{questionIndex + 1}</span>
                   <input value={question.prompt} onChange={(event) => updateQuestion(section.id, question.id, { prompt: event.target.value })} maxLength={500} placeholder="e.g. Has a valid MSS appeared?" aria-label="Checklist question" />
                   <label className="companion-required-toggle"><input type="checkbox" checked={question.required} onChange={(event) => updateQuestion(section.id, question.id, { required: event.target.checked })} /> Required</label>
+                  <div className="companion-question-controls"><button type="button" onClick={() => moveQuestion(section.id, question.id, -1)} aria-label="Move question up">↑</button><button type="button" onClick={() => moveQuestion(section.id, question.id, 1)} aria-label="Move question down">↓</button></div>
                   <button type="button" className="companion-remove-question" onClick={() => removeQuestion(section.id, question.id)} aria-label="Remove question">×</button>
                 </div>
               ))}
@@ -494,6 +578,7 @@ export default function Companion({ userId }: { userId: string }) {
           <div><span>QUESTIONS ANSWERED</span><strong>{answeredCount}/{currentQuestions.length}</strong></div>
           <div><span>CHECKLIST STATUS</span><strong className={allRequiredYes ? "is-ready" : "is-waiting"}>{allRequiredYes ? "All required yes" : "Not ready"}</strong></div>
         </div>
+        {requiredQuestions.length > 0 && !allRequiredYes && <div className="companion-message is-warning"><strong>Some required conditions are not confirmed.</strong> Keep waiting, or record an override decision if you choose to proceed outside your rules. EDGE cannot block orders in TradingView or MT5.</div>}
         {activeSession.plan_snapshot && <div className="companion-linked-plan"><span className="section-kicker">CONFIRMED PLAN SNAPSHOT</span><strong>{activeSession.plan_snapshot.name} · Version {activeSession.plan_version}</strong><small>This session will not silently change if you edit your plan.</small></div>}
         {sectionsForSession.map((section) => (
           <article className="companion-session-section" key={section.id}>
@@ -509,6 +594,13 @@ export default function Companion({ userId }: { userId: string }) {
             ))}
           </article>
         ))}
+        {requiredQuestions.length > 0 && !allRequiredYes && <div className="companion-override-card">
+          <label className="companion-label">Record a rule override <span>Optional · explain your decision</span>
+            <textarea rows={2} value={overrideReason} onChange={(event) => setOverrideReason(event.target.value)} maxLength={1000} placeholder="Why are you choosing to proceed without all required conditions?" />
+          </label>
+          <button type="button" className="companion-outline-button" disabled={busy} onClick={() => void recordOverride()}>Record override decision</button>
+        </div>}
+        {events.length > 0 && <div className="companion-risk-list"><span className="section-kicker">SESSION DECISIONS</span>{events.map((event) => <p key={event.id}><span>!</span><span><strong>Rule override:</strong> {event.message}<small> · {formatDate(event.created_at)}</small></span></p>)}</div>}
         {(snapshot.definition?.risk_rules || []).length > 0 && (
           <div className="companion-risk-list"><span className="section-kicker">YOUR RISK & DISCIPLINE REMINDERS</span>{snapshot.definition.risk_rules?.map((rule, index) => <p key={index}><span>◇</span>{rule}</p>)}</div>
         )}
@@ -538,6 +630,7 @@ export default function Companion({ userId }: { userId: string }) {
             <h2>{selectedHistory.companion_snapshot.name}</h2>
             <p>{formatDate(selectedHistory.started_at)} · Companion v{selectedHistory.companion_version}{selectedHistory.plan_snapshot ? ` · ${selectedHistory.plan_snapshot.name} v${selectedHistory.plan_version}` : ""}</p>
             {historyAnswers.length ? historyAnswers.map((answer) => <div className="companion-history-answer" key={answer.id || answer.question_id}><span>{answer.question_text}</span><strong className={answer.answer}>{answer.answer === "yes" ? "Yes" : answer.answer === "no" ? "No" : "Not yet"}</strong><small>{formatDate(answer.answered_at)}</small></div>) : <p>No checklist answers were recorded in this session.</p>}
+            {historyEvents.length > 0 && <div className="companion-risk-list"><span className="section-kicker">RECORDED OVERRIDES</span>{historyEvents.map((event) => <p key={event.id}><span>!</span><span>{event.message}<small> · {formatDate(event.created_at)}</small></span></p>)}</div>}
           </div>
         ) : (
           <div className="companion-history-list">
@@ -570,6 +663,7 @@ export default function Companion({ userId }: { userId: string }) {
               <div className="companion-card-actions">
                 <button type="button" className="companion-primary-button" disabled={busy || Boolean(activeSession) || companion.status !== "active" || (companion.source_mode === "plan" && (!linkedPlan || linkedPlan.status !== "active" || linkedPlan.interpretation_status !== "confirmed"))} onClick={() => void startSession(companion)}>{activeSession ? "Another session active" : "Activate"}</button>
                 <button type="button" className="companion-outline-button" onClick={() => editCompanion(companion)}>Edit</button>
+                <button type="button" className="companion-outline-button" onClick={() => duplicateCompanion(companion)}>Duplicate</button>
                 <button type="button" className="companion-icon-button" disabled={busy} onClick={() => void changeStatus(companion, companion.status === "active" ? "archived" : "active")} aria-label={companion.status === "active" ? "Archive Companion" : "Restore Companion"}>{companion.status === "active" ? "Archive" : "Restore"}</button>
               </div>
             </article>;
