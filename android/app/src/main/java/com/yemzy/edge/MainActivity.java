@@ -72,6 +72,11 @@ public class MainActivity extends Activity {
     }
 
     private void checkForAndroidUpdate() {
+        SharedPreferences updatePrefs = getSharedPreferences("edge_android_updates", MODE_PRIVATE);
+        long lastCheck = updatePrefs.getLong("last_check_at", 0L);
+        if (System.currentTimeMillis() - lastCheck < 6L * 60L * 60L * 1000L) return;
+        updatePrefs.edit().putLong("last_check_at", System.currentTimeMillis()).apply();
+
         Thread updateCheck = new Thread(() -> {
             HttpURLConnection connection = null;
             try {
