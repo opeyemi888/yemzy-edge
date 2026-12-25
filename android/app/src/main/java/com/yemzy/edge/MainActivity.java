@@ -18,7 +18,7 @@ import android.widget.Toast;
 
 public class MainActivity extends Activity {
     private static final int OVERLAY_REQUEST = 4201;
-    private static final String EDGE_URL = "https://opeyemi888.github.io/yemzy-edge/dev/companion";
+    private static final String EDGE_URL = "https://opeyemi888.github.io/yemzy-edge/dev/";
     private WebView webView;
     private boolean activationPending = false;
     private static final int NOTIFICATION_REQUEST = 4202;
