@@ -171,6 +171,24 @@ public class CompanionOverlayService extends Service {
         panel = root;
         WindowManager.LayoutParams params = overlayParams(dp(340), dp(500), Gravity.TOP | Gravity.END);
         params.x = dp(10); params.y = dp(100);
+        final WindowManager.LayoutParams movableParams = params;
+        title.setOnTouchListener(new View.OnTouchListener() {
+            private float downX, downY;
+            private int originX, originY;
+            @Override public boolean onTouch(View view, MotionEvent event) {
+                if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                    downX = event.getRawX(); downY = event.getRawY();
+                    originX = movableParams.x; originY = movableParams.y; return true;
+                }
+                if (event.getAction() == MotionEvent.ACTION_MOVE) {
+                    movableParams.x = Math.max(0, originX - (int)(event.getRawX() - downX));
+                    movableParams.y = Math.max(0, originY + (int)(event.getRawY() - downY));
+                    if (panel != null) windowManager.updateViewLayout(panel, movableParams);
+                    return true;
+                }
+                return event.getAction() == MotionEvent.ACTION_UP;
+            }
+        });
         windowManager.addView(panel, params);
         expanded = true;
     }
