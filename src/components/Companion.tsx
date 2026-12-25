@@ -93,8 +93,10 @@ function FloatingCompanion({ children, progress }: { children: ReactNode; progre
     catch { return { x: 16, y: 16 }; }
   });
   const dragOrigin = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const didDrag = useRef(false);
 
   function startDrag(event: PointerEvent<HTMLElement>) {
+    didDrag.current = false;
     dragOrigin.current = { x: event.clientX, y: event.clientY, left: position.x, top: position.y };
     event.currentTarget.setPointerCapture(event.pointerId);
     event.preventDefault();
@@ -102,6 +104,7 @@ function FloatingCompanion({ children, progress }: { children: ReactNode; progre
 
   function moveDrag(event: PointerEvent<HTMLElement>) {
     if (!dragOrigin.current || !pipWindow) return;
+    if (Math.abs(event.clientX - dragOrigin.current.x) > 4 || Math.abs(event.clientY - dragOrigin.current.y) > 4) didDrag.current = true;
     const next = {
       x: Math.max(8, Math.min(pipWindow.innerWidth - 64, dragOrigin.current.left + event.clientX - dragOrigin.current.x)),
       y: Math.max(8, Math.min(pipWindow.innerHeight - 64, dragOrigin.current.top + event.clientY - dragOrigin.current.y)),
@@ -154,12 +157,12 @@ function FloatingCompanion({ children, progress }: { children: ReactNode; progre
             <button
               type="button"
               className="companion-pip-bubble"
-              style={{ left: position.x, top: position.y }}
+              style={{ left: Math.min(position.x, Math.max(8, pipWindow.innerWidth - 64)), top: Math.min(position.y, Math.max(8, pipWindow.innerHeight - 64)) }}
               onPointerDown={startDrag}
               onPointerMove={moveDrag}
               onPointerUp={stopDrag}
               onPointerCancel={stopDrag}
-              onClick={() => setExpanded(true)}
+              onClick={() => { if (didDrag.current) { didDrag.current = false; return; } setExpanded(true); }}
               aria-label="Expand YEMZY EDGE Companion"
             ><span>Y</span><small>{progress}</small></button>
           )}
@@ -396,7 +399,16 @@ export default function Companion({ userId }: { userId: string }) {
 
   async function changeStatus(companion: Companion, status: "active" | "archived") {
     setBusy(true);
-    const { error: updateError } = await supabase.from("edge_companions").update({ status }).eq("id", companion.id).eq("user_id", userId);
+    setError("");
+    const { error: updateError } = await supabase.rpc("save_edge_companion", {
+      p_companion_id: companion.id,
+      p_name: companion.name,
+      p_description: companion.description || "",
+      p_source_mode: companion.source_mode,
+      p_linked_plan_id: companion.linked_plan_id,
+      p_definition: companion.definition,
+      p_status: status,
+    });
     if (updateError) setError(updateError.message);
     else await loadWorkspace();
     setBusy(false);
