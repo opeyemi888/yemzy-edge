@@ -640,6 +640,7 @@ export default function App() {
 
   return (
     <main className="page-shell">
+      <AndroidReleaseNotice />
       <section className="brand-panel">
         <div className="brand-panel-top">
           <EdgeBrand />
