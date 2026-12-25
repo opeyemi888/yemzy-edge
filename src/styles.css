@@ -1095,7 +1095,7 @@ button { cursor: pointer; }
 .plans-field-label>span { color:#8995a3; font-size:9px; font-weight:600; }
 .plans-text-input,.plans-writing-area,.plan-review-field textarea { width:100%; border:1px solid #dce4eb; border-radius:10px; background:#fff; color:#253c54; outline:none; transition:border-color .15s ease,box-shadow .15s ease; }
 .plans-text-input { height:43px; margin-bottom:20px; padding:0 13px; font-size:12px; }
-.plans-writing-area { min-height:280px; resize:vertical; padding:15px; font:12px/1.8 inherit; font-family:inherit; }
+.plans-writing-area { min-height:280px; resize:vertical; padding:15px; font-size:12px; line-height:1.8; font-family:inherit; }
 .plans-text-input:focus,.plans-writing-area:focus,.plan-review-field textarea:focus { border-color:#7c9ab5; box-shadow:0 0 0 3px rgba(49,92,132,.09); }
 .plans-text-input::placeholder,.plans-writing-area::placeholder,.plan-review-field textarea::placeholder { color:#a1acb8; }
 .plan-writing-layout { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(245px,.85fr); align-items:start; gap:20px; }
@@ -1120,7 +1120,7 @@ button { cursor: pointer; }
 .interpretation-state { padding:4px 6px; border-radius:20px; background:#eef1f4; color:#69798a; font-size:8px; white-space:nowrap; }
 .interpretation-state.found { background:#e8f5ee; color:#08734f; }
 .interpretation-state.unclear { background:#fff3dd; color:#94600c; }
-.plan-review-field textarea { min-height:55px; padding:9px; resize:vertical; font:11px/1.6 inherit; font-family:inherit; }
+.plan-review-field textarea { min-height:55px; padding:9px; resize:vertical; font-size:11px; line-height:1.6; font-family:inherit; }
 .plan-evidence { color:#8793a0; font-size:8px; line-height:1.5; }
 .plan-clarifications { margin-top:16px; padding:15px; border:1px solid #f0dfbd; border-radius:12px; background:#fffaf0; }
 .plan-clarifications>strong { color:#805715; font-size:11px; }
