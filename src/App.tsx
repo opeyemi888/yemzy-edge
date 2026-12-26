@@ -40,6 +40,7 @@ const navigation: { label: Section; icon: string }[] = [
   { label: "Markets", icon: "⌁" },
   { label: "Plans", icon: "▤" },
   { label: "Journal", icon: "▧" },
+  { label: "Backtesting", icon: "◷" },
   { label: "More", icon: "•••" },
 ];
 
@@ -83,7 +84,8 @@ function routeFromPath(pathname: string): EdgeRoute {
     const pages: JournalPageKey[] = ["add", "calendar", "history", "reviews", "integrations"];
     return { active: "Journal", journalPage: requestedPage && pages.includes(requestedPage) ? requestedPage : "overview" };
   }
-  if (section === "markets") return { active: "Markets", journalPage: "overview" };\n  if (section === "backtesting") return { active: "Backtesting", journalPage: "overview" };
+  if (section === "markets") return { active: "Markets", journalPage: "overview" };
+  if (section === "backtesting") return { active: "Backtesting", journalPage: "overview" };
   if (section === "plans") return { active: "Plans", journalPage: "overview" };
   if (section === "more") return { active: "More", journalPage: "overview" };
   return { active: "Home", journalPage: "overview" };
@@ -389,7 +391,9 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
           </>
         )}
 
-        {active === "Backtesting" ? (\n          <div className="dashboard-content"><BacktestingWorkspace /></div>\n        ) : active === "Journal" ? (
+        {active === "Backtesting" ? (
+          <div className="dashboard-content"><BacktestingWorkspace /></div>
+        ) : active === "Journal" ? (
           <div className="dashboard-content"><JournalWorkspace page={journalPage} onNavigate={selectJournalPage} onBack={() => selectJournalPage("overview")} /></div>
         ) : active === "Home" ? (
           <div className="dashboard-content">
