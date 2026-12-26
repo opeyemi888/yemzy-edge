@@ -84,7 +84,7 @@ function timeframeSeconds(value: string): number {
 
 function aggregateCandles(source: Candle[], timeframe: string): Candle[] {
   const seconds = timeframeSeconds(timeframe);
-  if (!seconds || timeframe === "1m") return source;
+  if (timeframe === "1m") return source;\n  if (!seconds && timeframe !== "1M" && timeframe !== "1Y") return source;
   const buckets = new Map<number, Candle>();
   for (const candle of source) {
     const bucket = Math.floor(candle.time / seconds) * seconds;
@@ -106,7 +106,7 @@ function formatDate(timestamp: number) {
 
 export default function BacktestingWorkspace() {
   const chartHost = useRef<HTMLDivElement | null>(null);
-  const chartRef = useRef<IChartApi | null>(null);\n  const seriesRef = useRef<{ setData: (data: Array<{ time: UTCTimestamp; open: number; high: number; low: number; close: number }>) => void } | null>(null);
+  const chartRef = useRef<IChartApi | null>(null);\n  const seriesRef = useRef<{ setData: (data: Array<{ time: UTCTimestamp; open: number; high: number; low: number; close: number }>) => void; update: (data: { time: UTCTimestamp; open: number; high: number; low: number; close: number }) => void } | null>(null);\n  const lastRenderedCursor = useRef(-1);
   const candlesRef = useRef<Candle[]>([]);
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [selectedId, setSelectedId] = useState("");
@@ -201,7 +201,7 @@ export default function BacktestingWorkspace() {
       time: candle.time as UTCTimestamp, open: candle.open, high: candle.high, low: candle.low, close: candle.close,
     })));
     chart.timeScale().fitContent();
-  }, [visibleCandles]);
+  }, [candles, cursor]);
 
   useEffect(() => {
     if (!playing || candles.length === 0) return;
