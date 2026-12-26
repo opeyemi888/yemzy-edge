@@ -59,7 +59,7 @@ function parseCsvLine(line: string, delimiter: string): string[] {
 
 
 function parseHistDataTimestamp(value: string): number {
-  const match = /^(\\d{8})\\s+(\\d{9})$/.exec(value.trim());
+  const match = /^(\d{8})\s+(\d{9})$/.exec(value.trim());
   if (!match) return NaN;
   const date = match[1], clock = match[2];
   const year = Number(date.slice(0, 4)), month = Number(date.slice(4, 6)), day = Number(date.slice(6, 8));
@@ -69,7 +69,7 @@ function parseHistDataTimestamp(value: string): number {
 }
 
 function parseHistDataTicks(raw: string): { candles: Candle[]; ticks: number; swappedLegacyColumns: boolean; rejected: number } {
-  const rows = raw.replace(/^\\uFEFF/, "").split(/\\r?\\n/).filter((line) => line.trim());
+  const rows = raw.replace(/^\uFEFF/, "").split(/\r?\n/).filter((line) => line.trim());
   const parsed: Array<{ time: number; first: number; second: number; volume: number }> = [];
   let rejected = 0, secondAboveFirst = 0;
   for (const line of rows) {
