@@ -88,7 +88,11 @@ function aggregateCandles(source: Candle[], timeframe: string): Candle[] {
   if (!seconds && timeframe !== "1M" && timeframe !== "1Y") return source;
   const buckets = new Map<number, Candle>();
   for (const candle of source) {
-    const bucket = Math.floor(candle.time / seconds) * seconds;
+    const date = new Date(candle.time * 1000);
+    const bucket = timeframe === "1M" ? Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) / 1000
+      : timeframe === "1Y" ? Date.UTC(date.getUTCFullYear(), 0, 1) / 1000
+      : timeframe === "1W" ? Math.floor((candle.time + 3 * 86400) / seconds) * seconds - 3 * 86400
+      : Math.floor(candle.time / seconds) * seconds;
     const existing = buckets.get(bucket);
     if (!existing) buckets.set(bucket, { ...candle, time: bucket });
     else {
@@ -161,8 +165,9 @@ export default function BacktestingWorkspace() {
       if (cancelled) return;
       const sorted = records.sort((a, b) => a.time - b.time);
       candlesRef.current = sorted;
-      setCandles(sorted);
-      setCursor(Math.min(100, Math.max(0, sorted.length - 1)));
+      const framed = aggregateCandles(sorted, timeframe);
+      setCandles(framed);
+      setCursor(Math.min(100, Math.max(0, framed.length - 1)));
       setTrades([]);
       const metadata = datasets.find((item) => item.id === selectedId);
       setStatus(sorted.length < (metadata?.count || 0)
