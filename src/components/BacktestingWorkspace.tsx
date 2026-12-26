@@ -15,11 +15,14 @@ function openDatabase(): Promise<IDBDatabase> {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
+      const transaction = request.transaction;
+      if (!transaction) return;
       if (!db.objectStoreNames.contains("datasets")) db.createObjectStore("datasets", { keyPath: "id" });
-      if (!db.objectStoreNames.contains("candles")) {
-        const store = db.createObjectStore("candles", { keyPath: "id" });
-        store.createIndex("datasetId", "datasetId", { unique: false });\n      }\n      const candleStore = request.transaction?.objectStore("candles");\n      if (candleStore && !candleStore.indexNames.contains("datasetTime")) candleStore.createIndex("datasetTime", ["datasetId", "time"], { unique: false });\n      /* Existing v1 installations retain their candle records during this index upgrade. */\n      if (!db.objectStoreNames.contains("candles")) {
-      }
+      const candleStore = db.objectStoreNames.contains("candles")
+        ? transaction.objectStore("candles")
+        : db.createObjectStore("candles", { keyPath: "id" });
+      if (!candleStore.indexNames.contains("datasetId")) candleStore.createIndex("datasetId", "datasetId", { unique: false });
+      if (!candleStore.indexNames.contains("datasetTime")) candleStore.createIndex("datasetTime", ["datasetId", "time"], { unique: false });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error || new Error("Could not open local historical-data storage."));
