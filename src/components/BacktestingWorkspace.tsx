@@ -212,7 +212,7 @@ export default function BacktestingWorkspace() {
       const db = await openDatabase();
       const records = await new Promise<Candle[]>((resolve, reject) => {
         const request = db.transaction("candles", "readonly").objectStore("candles").index("datasetId").getAll(IDBKeyRange.only(selectedId), MAX_IN_MEMORY_CANDLES);
-        request.onsuccess = () => resolve((request.result as Array<Candle & { id: string; datasetId: string }>).map(({ time, open, high, low, close, volume }) => ({ time, open, high, low, close, volume })));
+        request.onsuccess = () => resolve((request.result as Array<Candle & { id: string; datasetId: string }>).map(({ time, open, high, low, close, askOpen, askHigh, askLow, askClose, volume }) => ({ time, open, high, low, close, askOpen, askHigh, askLow, askClose, volume })));
         request.onerror = () => reject(request.error);
       });
       db.close();
