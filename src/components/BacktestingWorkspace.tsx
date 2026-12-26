@@ -188,7 +188,7 @@ export default function BacktestingWorkspace() {
       timeScale: { borderColor: "rgba(148,163,184,.2)", timeVisible: true, secondsVisible: false },
       crosshair: { vertLine: { color: "rgba(129,140,248,.5)" }, horzLine: { color: "rgba(129,140,248,.5)" } },
     });
-    chartRef.current = chart;\n    seriesRef.current = chart.addSeries(CandlestickSeries, {
+    seriesRef.current = chart.addSeries(CandlestickSeries, {
       upColor: "#16a085", downColor: "#e05d6f", borderUpColor: "#16a085", borderDownColor: "#e05d6f",
       wickUpColor: "#16a085", wickDownColor: "#e05d6f",
     });
