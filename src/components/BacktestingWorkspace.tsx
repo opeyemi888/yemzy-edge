@@ -121,7 +121,11 @@ export default function BacktestingWorkspace() {
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [candles, setCandles] = useState<Candle[]>([]);
-  const [timeframe, setTimeframe] = useState("1m");\n  const [dateFrom, setDateFrom] = useState("");\n  const [dateTo, setDateTo] = useState("");
+  const [timeframe, setTimeframe] = useState("1m");
+  const [marketType, setMarketType] = useState("Forex");
+  const [selectedSymbol, setSelectedSymbol] = useState("EUR/USD");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [cursor, setCursor] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -167,7 +171,9 @@ export default function BacktestingWorkspace() {
       });
       db.close();
       if (cancelled) return;
-      const sorted = records.sort((a, b) => a.time - b.time);
+      const fromTime = dateFrom ? Math.floor(new Date(`${dateFrom}T00:00:00Z`).getTime() / 1000) : -Infinity;
+      const toTime = dateTo ? Math.floor(new Date(`${dateTo}T23:59:59Z`).getTime() / 1000) : Infinity;
+      const sorted = records.filter((candle) => candle.time >= fromTime && candle.time <= toTime).sort((a, b) => a.time - b.time);
       candlesRef.current = sorted;
       const framed = aggregateCandles(sorted, timeframe);
       setCandles(framed);
@@ -271,8 +277,8 @@ export default function BacktestingWorkspace() {
       if (parsed.length < 2) throw new Error("No valid OHLC candles were found. Check the CSV columns and date format.");
       parsed.sort((a, b) => a.time - b.time);
       const unique = parsed.filter((candle, index) => index === 0 || candle.time !== parsed[index - 1].time);
-      const filenameSymbol = file.name.replace(/\.[^.]+$/, "").replace(/[^a-z0-9._-]/gi, "").toUpperCase() || "IMPORTED";
-      const id = `${filenameSymbol}-${Date.now()}`;
+      const filenameSymbol = selectedSymbol.trim().toUpperCase().replace(/[^A-Z0-9/._-]/g, "") || file.name.replace(/\.[^.]+$/, "").toUpperCase() || "IMPORTED";
+      const id = `${filenameSymbol.replace(/\//g, "")}-${Date.now()}`;
       const metadata: Dataset = { id, symbol: filenameSymbol, source: "User-imported CSV (source not independently verified)", count: unique.length, firstTime: unique[0].time, lastTime: unique[unique.length - 1].time, importedAt: Date.now() };
       const db = await openDatabase();
       await new Promise<void>((resolve, reject) => {
@@ -287,6 +293,8 @@ export default function BacktestingWorkspace() {
       db.close();
       await refreshDatasets();
       setSelectedId(id);
+      setDateFrom(new Date(unique[0].time * 1000).toISOString().slice(0, 10));
+      setDateTo(new Date(unique[unique.length - 1].time * 1000).toISOString().slice(0, 10));
       setTimeframe("1m");
       setStatus(`Imported ${unique.length.toLocaleString()} candles. Data is stored on this device only.`);
     } catch (error) {
@@ -330,7 +338,8 @@ export default function BacktestingWorkspace() {
         <span className="backtest-local-badge">LOCAL DATA · PRIVATE</span>
       </div>
       <div className="backtest-data-panel">
-        <div className="backtest-panel-heading"><div><strong>Historical data library</strong><span>Import OHLC CSV files. Candles stay in this browser on this device.</span></div><label className="backtest-import-button">{busy ? "Processing…" : "＋ Import candles"}<input type="file" accept=".csv,text/csv,.txt,text/plain" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (file) void importCsv(file); event.currentTarget.value = ""; }} /></label></div>
+        <div className="backtest-panel-heading"><div><strong>Historical data library</strong><span>Choose a market and instrument, then import its genuine OHLC history. Imported candles stay in this browser on this device.</span></div><label className="backtest-import-button">{busy ? "Processing…" : "＋ Import candles"}<input type="file" accept=".csv,text/csv,.txt,text/plain" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (file) void importCsv(file); event.currentTarget.value = ""; }} /></label></div>
+        <div className="backtest-instrument-row"><label>Market<select value={marketType} onChange={(event) => { const next = event.target.value; setMarketType(next); setSelectedSymbol(next === "Forex" ? "EUR/USD" : next === "Crypto" ? "BTC/USDT" : next === "Metals" ? "XAU/USD" : next === "Indices" ? "US100" : "AAPL"); }}><option>Forex</option><option>Crypto</option><option>Metals</option><option>Indices</option><option>Stocks</option></select></label><label>Instrument<select value={selectedSymbol} onChange={(event) => setSelectedSymbol(event.target.value)}>{(marketType === "Forex" ? ["EUR/USD","GBP/USD","USD/JPY","GBP/JPY","AUD/USD","USD/CAD","NZD/USD","EUR/GBP","EUR/JPY"] : marketType === "Crypto" ? ["BTC/USDT","ETH/USDT","BNB/USDT","SOL/USDT","XRP/USDT","ADA/USDT"] : marketType === "Metals" ? ["XAU/USD","XAG/USD"] : marketType === "Indices" ? ["US100","US500","US30","GER40","UK100"] : ["AAPL","MSFT","NVDA","TSLA","AMZN","GOOGL"]).map((symbol) => <option key={symbol} value={symbol}>{symbol}</option>)}</select></label><span className="backtest-instrument-note">Instrument labels organise your imported datasets; actual availability depends on the historical source.</span></div>
         {datasets.length > 0 ? <div className="backtest-dataset-row"><label>Dataset<select value={selectedId} onChange={(event) => { const id = event.target.value; setSelectedId(id); const item = datasets.find((dataset) => dataset.id === id); setDateFrom(item ? new Date(item.firstTime * 1000).toISOString().slice(0, 10) : ""); setDateTo(item ? new Date(item.lastTime * 1000).toISOString().slice(0, 10) : ""); }}><option value="">Choose historical dataset</option>{datasets.map((item) => <option key={item.id} value={item.id}>{item.symbol} · {item.count.toLocaleString()} candles</option>)}</select></label><div className="backtest-coverage"><span>Available coverage</span><strong>{selectedDataset ? `${formatDate(selectedDataset.firstTime)} — ${formatDate(selectedDataset.lastTime)}` : "—"}</strong></div><label>From<input type="date" value={dateFrom} min={selectedDataset ? new Date(selectedDataset.firstTime * 1000).toISOString().slice(0, 10) : undefined} max={dateTo || undefined} onChange={(event) => setDateFrom(event.target.value)} /></label><label>To<input type="date" value={dateTo} min={dateFrom || undefined} max={selectedDataset ? new Date(selectedDataset.lastTime * 1000).toISOString().slice(0, 10) : undefined} onChange={(event) => setDateTo(event.target.value)} /></label></div> : <div className="backtest-empty-data"><strong>Your historical library is empty.</strong><p>Import a CSV from a historical-data provider. EDGE will validate real OHLC values and will never generate replacement candles.</p></div>}
       </div>
       <div className="backtest-chart-panel">
