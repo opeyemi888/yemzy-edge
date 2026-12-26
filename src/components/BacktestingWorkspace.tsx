@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CandlestickSeries, ColorType, createChart, type IChartApi, type UTCTimestamp } from "lightweight-charts";
+import "./BacktestingWorkspace.css";
 
 type Candle = { time: number; open: number; high: number; low: number; close: number; volume: number };
 type Dataset = { id: string; symbol: string; source: string; count: number; firstTime: number; lastTime: number; importedAt: number };
@@ -105,7 +106,7 @@ function formatDate(timestamp: number) {
 
 export default function BacktestingWorkspace() {
   const chartHost = useRef<HTMLDivElement | null>(null);
-  const chartRef = useRef<IChartApi | null>(null);
+  const chartRef = useRef<IChartApi | null>(null);\n  const seriesRef = useRef<{ setData: (data: Array<{ time: UTCTimestamp; open: number; high: number; low: number; close: number }>) => void } | null>(null);
   const candlesRef = useRef<Candle[]>([]);
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [selectedId, setSelectedId] = useState("");
@@ -169,7 +170,7 @@ export default function BacktestingWorkspace() {
       setBusy(false);
     })().catch((error) => { if (!cancelled) { setBusy(false); setStatus(error instanceof Error ? error.message : "Could not load this dataset."); } });
     return () => { cancelled = true; };
-  }, [selectedId, datasets]);
+  }, [selectedId, datasets, timeframe]);
 
   useEffect(() => {
     if (!chartHost.current) return;
@@ -181,14 +182,14 @@ export default function BacktestingWorkspace() {
       timeScale: { borderColor: "rgba(148,163,184,.2)", timeVisible: true, secondsVisible: false },
       crosshair: { vertLine: { color: "rgba(129,140,248,.5)" }, horzLine: { color: "rgba(129,140,248,.5)" } },
     });
-    chart.addSeries(CandlestickSeries, {
+    seriesRef.current = chart.addSeries(CandlestickSeries, {
       upColor: "#16a085", downColor: "#e05d6f", borderUpColor: "#16a085", borderDownColor: "#e05d6f",
       wickUpColor: "#16a085", wickDownColor: "#e05d6f",
     });
     chartRef.current = chart;
     const observer = new ResizeObserver(() => chart.applyOptions({ width: chartHost.current?.clientWidth || 600 }));
     observer.observe(chartHost.current);
-    return () => { observer.disconnect(); chart.remove(); chartRef.current = null; };
+    return () => { observer.disconnect(); chart.remove(); chartRef.current = null; seriesRef.current = null; };
   }, []);
 
   useEffect(() => {
@@ -315,8 +316,8 @@ export default function BacktestingWorkspace() {
         {datasets.length > 0 ? <div className="backtest-dataset-row"><label>Dataset<select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}><option value="">Choose historical dataset</option>{datasets.map((item) => <option key={item.id} value={item.id}>{item.symbol} · {item.count.toLocaleString()} candles</option>)}</select></label><div className="backtest-coverage"><span>Available coverage</span><strong>{selectedDataset ? `${formatDate(selectedDataset.firstTime)} — ${formatDate(selectedDataset.lastTime)}` : "—"}</strong></div></div> : <div className="backtest-empty-data"><strong>Your historical library is empty.</strong><p>Import a CSV from a historical-data provider. EDGE will validate real OHLC values and will never generate replacement candles.</p></div>}
       </div>
       <div className="backtest-chart-panel">
-        <div className="backtest-chart-toolbar"><div><strong>{selectedDataset?.symbol || "Select an instrument"}</strong><span>{timeframe} · {current ? formatDate(current.time) : "No replay loaded"}</span></div><label>Timeframe<select value={timeframe} onChange={(event) => setTimeframe(event.target.value)}><option value="1m">1 minute</option><option value="5m">5 minutes</option><option value="15m">15 minutes</option><option value="30m">30 minutes</option><option value="1h">1 hour</option><option value="4h">4 hours</option><option value="1D">Daily</option><option value="1W">Weekly</option></select></label></div>
-        <div className="backtest-chart-canvas" ref={chartHost}><div className="backtest-chart-empty">{busy ? "Loading historical candles…" : "Import a historical CSV to load the chart."}</div></div>
+        <div className="backtest-chart-toolbar"><div><strong>{selectedDataset?.symbol || "Select an instrument"}</strong><span>{timeframe} · {current ? formatDate(current.time) : "No replay loaded"}</span></div><label>Timeframe<select value={timeframe} onChange={(event) => setTimeframe(event.target.value)}><option value="1m">1 minute</option><option value="5m">5 minutes</option><option value="15m">15 minutes</option><option value="30m">30 minutes</option><option value="1h">1 hour</option><option value="4h">4 hours</option><option value="1D">Daily</option><option value="1W">Weekly</option><option value="1M">Monthly</option><option value="1Y">Yearly</option></select></label></div>
+        <div className="backtest-chart-canvas" ref={chartHost}>{!candles.length && <div className="backtest-chart-empty">{busy ? "Loading historical candles…" : "Import a historical CSV to load the chart."}</div>}</div>
         <div className="backtest-replay-controls"><button type="button" onClick={() => { setPlaying(false); setCursor(0); }} disabled={!candles.length}>↺ Reset</button><button type="button" onClick={stepBack} disabled={!candles.length || cursor === 0}>◀ Step back</button><button type="button" className="backtest-play-button" onClick={() => setPlaying((value) => !value)} disabled={!candles.length || cursor >= candles.length - 1}>{playing ? "Ⅱ Pause" : "▶ Play"}</button><button type="button" onClick={stepForward} disabled={!candles.length || cursor >= candles.length - 1}>Step forward ▶</button><label>Speed<select value={speed} onChange={(event) => setSpeed(Number(event.target.value))}><option value={0.5}>0.5×</option><option value={1}>1×</option><option value={2}>2×</option><option value={5}>5×</option><option value={10}>10×</option></select></label></div>
         <div className="backtest-progress"><span>{candles.length ? `Candle ${(cursor + 1).toLocaleString()} of ${candles.length.toLocaleString()}` : "Waiting for data"}</span><input aria-label="Replay position" type="range" min="0" max={Math.max(0, candles.length - 1)} value={cursor} disabled={!candles.length} onChange={(event) => { setPlaying(false); setCursor(Number(event.target.value)); }} /><span>{candles.length ? `${Math.round(((cursor + 1) / candles.length) * 100)}%` : "0%"}</span></div>
       </div>
