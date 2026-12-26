@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CandlestickSeries, ColorType, createChart, type IChartApi, type UTCTimestamp } from "lightweight-charts";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CandlestickSeries, ColorType, createChart, type UTCTimestamp } from "lightweight-charts";
 import "./BacktestingWorkspace.css";
 
 type Candle = { time: number; open: number; high: number; low: number; close: number; volume: number };
@@ -54,7 +54,7 @@ function parseCsvLine(line: string, delimiter: string): string[] {
   return cells;
 }
 
-function candleFromRow(row: string[], headers: string[], delimiter: string): Candle | null {
+function candleFromRow(row: string[], headers: string[]): Candle | null {
   const values = new Map(headers.map((header, index) => [header, row[index] ?? ""]));
   const pick = (...names: string[]) => {
     for (const name of names) {
@@ -106,7 +106,7 @@ function formatDate(timestamp: number) {
 
 export default function BacktestingWorkspace() {
   const chartHost = useRef<HTMLDivElement | null>(null);
-  const chartRef = useRef<IChartApi | null>(null);\n  const seriesRef = useRef<{ setData: (data: Array<{ time: UTCTimestamp; open: number; high: number; low: number; close: number }>) => void; update: (data: { time: UTCTimestamp; open: number; high: number; low: number; close: number }) => void } | null>(null);\n  const lastRenderedCursor = useRef(-1);
+  const seriesRef = useRef<{ setData: (data: Array<{ time: UTCTimestamp; open: number; high: number; low: number; close: number }>) => void; update: (data: { time: UTCTimestamp; open: number; high: number; low: number; close: number }) => void } | null>(null);\n  const lastRenderedCursor = useRef(-1);
   const candlesRef = useRef<Candle[]>([]);
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [selectedId, setSelectedId] = useState("");
@@ -189,7 +189,7 @@ export default function BacktestingWorkspace() {
     chartRef.current = chart;
     const observer = new ResizeObserver(() => chart.applyOptions({ width: chartHost.current?.clientWidth || 600 }));
     observer.observe(chartHost.current);
-    return () => { observer.disconnect(); chart.remove(); chartRef.current = null; seriesRef.current = null; };
+    return () => { observer.disconnect(); chart.remove(); seriesRef.current = null; };
   }, []);
 
   useEffect(() => {
@@ -247,7 +247,7 @@ export default function BacktestingWorkspace() {
       }
       const parsed: Candle[] = [];
       for (let i = 1; i < lines.length; i += 1) {
-        const candle = candleFromRow(parseCsvLine(lines[i], delimiter), headers, delimiter);
+        const candle = candleFromRow(parseCsvLine(lines[i], delimiter), headers);
         if (candle) parsed.push(candle);
       }
       if (parsed.length < 2) throw new Error("No valid OHLC candles were found. Check the CSV columns and date format.");
