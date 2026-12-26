@@ -6,7 +6,7 @@ type Candle = { time: number; open: number; high: number; low: number; close: nu
 type Dataset = { id: string; symbol: string; source: string; count: number; firstTime: number; lastTime: number; importedAt: number };
 type SimTrade = { id: string; side: "long" | "short"; entryTime: number; entry: number; stop: number; target: number; exitTime?: number; exit?: number; result?: "win" | "loss"; pnl?: number };
 const DB_NAME = "yemzy-edge-backtesting";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const MAX_IN_MEMORY_CANDLES = 300000;
 const SESSION_KEY = "yemzy-edge-backtest-session-v1";
 
@@ -18,7 +18,7 @@ function openDatabase(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains("datasets")) db.createObjectStore("datasets", { keyPath: "id" });
       if (!db.objectStoreNames.contains("candles")) {
         const store = db.createObjectStore("candles", { keyPath: "id" });
-        store.createIndex("datasetId", "datasetId", { unique: false });
+        store.createIndex("datasetId", "datasetId", { unique: false });\n      }\n      const candleStore = request.transaction?.objectStore("candles");\n      if (candleStore && !candleStore.indexNames.contains("datasetTime")) candleStore.createIndex("datasetTime", ["datasetId", "time"], { unique: false });\n      /* Existing v1 installations retain their candle records during this index upgrade. */\n      if (!db.objectStoreNames.contains("candles")) {
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -118,7 +118,7 @@ export default function BacktestingWorkspace() {
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [candles, setCandles] = useState<Candle[]>([]);
-  const [timeframe, setTimeframe] = useState("1m");
+  const [timeframe, setTimeframe] = useState("1m");\n  const [dateFrom, setDateFrom] = useState("");\n  const [dateTo, setDateTo] = useState("");
   const [cursor, setCursor] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -177,7 +177,7 @@ export default function BacktestingWorkspace() {
       setBusy(false);
     })().catch((error) => { if (!cancelled) { setBusy(false); setStatus(error instanceof Error ? error.message : "Could not load this dataset."); } });
     return () => { cancelled = true; };
-  }, [selectedId, datasets, timeframe]);
+  }, [selectedId, datasets, timeframe, dateFrom, dateTo]);
 
   useEffect(() => {
     if (!chartHost.current) return;
@@ -328,7 +328,7 @@ export default function BacktestingWorkspace() {
       </div>
       <div className="backtest-data-panel">
         <div className="backtest-panel-heading"><div><strong>Historical data library</strong><span>Import OHLC CSV files. Candles stay in this browser on this device.</span></div><label className="backtest-import-button">{busy ? "Processing…" : "＋ Import candles"}<input type="file" accept=".csv,text/csv,.txt,text/plain" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (file) void importCsv(file); event.currentTarget.value = ""; }} /></label></div>
-        {datasets.length > 0 ? <div className="backtest-dataset-row"><label>Dataset<select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}><option value="">Choose historical dataset</option>{datasets.map((item) => <option key={item.id} value={item.id}>{item.symbol} · {item.count.toLocaleString()} candles</option>)}</select></label><div className="backtest-coverage"><span>Available coverage</span><strong>{selectedDataset ? `${formatDate(selectedDataset.firstTime)} — ${formatDate(selectedDataset.lastTime)}` : "—"}</strong></div></div> : <div className="backtest-empty-data"><strong>Your historical library is empty.</strong><p>Import a CSV from a historical-data provider. EDGE will validate real OHLC values and will never generate replacement candles.</p></div>}
+        {datasets.length > 0 ? <div className="backtest-dataset-row"><label>Dataset<select value={selectedId} onChange={(event) => { const id = event.target.value; setSelectedId(id); const item = datasets.find((dataset) => dataset.id === id); setDateFrom(item ? new Date(item.firstTime * 1000).toISOString().slice(0, 10) : ""); setDateTo(item ? new Date(item.lastTime * 1000).toISOString().slice(0, 10) : ""); }}><option value="">Choose historical dataset</option>{datasets.map((item) => <option key={item.id} value={item.id}>{item.symbol} · {item.count.toLocaleString()} candles</option>)}</select></label><div className="backtest-coverage"><span>Available coverage</span><strong>{selectedDataset ? `${formatDate(selectedDataset.firstTime)} — ${formatDate(selectedDataset.lastTime)}` : "—"}</strong></div><label>From<input type="date" value={dateFrom} min={selectedDataset ? new Date(selectedDataset.firstTime * 1000).toISOString().slice(0, 10) : undefined} max={dateTo || undefined} onChange={(event) => setDateFrom(event.target.value)} /></label><label>To<input type="date" value={dateTo} min={dateFrom || undefined} max={selectedDataset ? new Date(selectedDataset.lastTime * 1000).toISOString().slice(0, 10) : undefined} onChange={(event) => setDateTo(event.target.value)} /></label></div> : <div className="backtest-empty-data"><strong>Your historical library is empty.</strong><p>Import a CSV from a historical-data provider. EDGE will validate real OHLC values and will never generate replacement candles.</p></div>}
       </div>
       <div className="backtest-chart-panel">
         <div className="backtest-chart-toolbar"><div><strong>{selectedDataset?.symbol || "Select an instrument"}</strong><span>{timeframe} · {current ? formatDate(current.time) : "No replay loaded"}</span></div><label>Timeframe<select value={timeframe} onChange={(event) => setTimeframe(event.target.value)}><option value="1m">1 minute</option><option value="5m">5 minutes</option><option value="15m">15 minutes</option><option value="30m">30 minutes</option><option value="1h">1 hour</option><option value="4h">4 hours</option><option value="1D">Daily</option><option value="1W">Weekly</option><option value="1M">Monthly</option><option value="1Y">Yearly</option></select></label></div>
