@@ -1040,3 +1040,6 @@ button { cursor: pointer; }
 .trade-upload-field > label em { margin-left:5px; color:#9293a5; font-size:8px; font-style:normal; font-weight:500; }
 
 .edge-calendar-legend i.is-mixed { background:#b7791f; }
+
+/* Six-item navigation includes the new Backtesting workspace. */
+@media (max-width: 650px) { .mobile-bottom-nav { grid-template-columns: repeat(6, minmax(0, 1fr)); } .mobile-nav-item { min-width: 0; font-size: 8px; } .mobile-nav-icon { font-size: 18px; } }
