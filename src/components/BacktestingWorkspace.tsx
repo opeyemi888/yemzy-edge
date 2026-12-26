@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CandlestickSeries, ColorType, createChart, type UTCTimestamp } from "lightweight-charts";
+import { CandlestickSeries, ColorType, createChart, type IChartApi, type UTCTimestamp } from "lightweight-charts";
 import "./BacktestingWorkspace.css";
 
 type Candle = { time: number; open: number; high: number; low: number; close: number; volume: number };
@@ -63,10 +63,10 @@ function candleFromRow(row: string[], headers: string[]): Candle | null {
     }
     return "";
   };
-  const date = pick("timestamp", "time", "datetime", "date", "gmt time", "local time");
+  const directTimestamp = pick("timestamp", "datetime", "gmt time", "local time");
   const timePart = pick("time");
   const datePart = pick("date");
-  const timestamp = parseTimestamp(date || (datePart && timePart ? datePart + " " + timePart : ""));
+  const timestamp = parseTimestamp(directTimestamp || (datePart && timePart ? datePart + " " + timePart : datePart || timePart));
   const open = Number(pick("open", "o"));
   const high = Number(pick("high", "h"));
   const low = Number(pick("low", "l"));
@@ -84,7 +84,8 @@ function timeframeSeconds(value: string): number {
 
 function aggregateCandles(source: Candle[], timeframe: string): Candle[] {
   const seconds = timeframeSeconds(timeframe);
-  if (timeframe === "1m") return source;\n  if (!seconds && timeframe !== "1M" && timeframe !== "1Y") return source;
+  if (timeframe === "1m") return source;
+  if (!seconds && timeframe !== "1M" && timeframe !== "1Y") return source;
   const buckets = new Map<number, Candle>();
   for (const candle of source) {
     const bucket = Math.floor(candle.time / seconds) * seconds;
@@ -106,6 +107,7 @@ function formatDate(timestamp: number) {
 
 export default function BacktestingWorkspace() {
   const chartHost = useRef<HTMLDivElement | null>(null);
+  const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<{ setData: (data: Array<{ time: UTCTimestamp; open: number; high: number; low: number; close: number }>) => void; update: (data: { time: UTCTimestamp; open: number; high: number; low: number; close: number }) => void } | null>(null);\n  const lastRenderedCursor = useRef(-1);
   const candlesRef = useRef<Candle[]>([]);
   const [datasets, setDatasets] = useState<Dataset[]>([]);
@@ -125,7 +127,6 @@ export default function BacktestingWorkspace() {
   const [savedMessage, setSavedMessage] = useState("");
   const selectedDataset = datasets.find((item) => item.id === selectedId);
   const current = candles[cursor];
-  const visibleCandles = useMemo(() => candles.slice(0, Math.max(0, cursor) + 1), [candles, cursor]);
   const completedTrades = trades.filter((trade) => trade.exit !== undefined);
   const wins = completedTrades.filter((trade) => trade.result === "win").length;
   const netR = completedTrades.reduce((sum, trade) => sum + (trade.pnl || 0), 0);
@@ -182,25 +183,30 @@ export default function BacktestingWorkspace() {
       timeScale: { borderColor: "rgba(148,163,184,.2)", timeVisible: true, secondsVisible: false },
       crosshair: { vertLine: { color: "rgba(129,140,248,.5)" }, horzLine: { color: "rgba(129,140,248,.5)" } },
     });
-    seriesRef.current = chart.addSeries(CandlestickSeries, {
+    chartRef.current = chart;\n    seriesRef.current = chart.addSeries(CandlestickSeries, {
       upColor: "#16a085", downColor: "#e05d6f", borderUpColor: "#16a085", borderDownColor: "#e05d6f",
       wickUpColor: "#16a085", wickDownColor: "#e05d6f",
     });
     chartRef.current = chart;
     const observer = new ResizeObserver(() => chart.applyOptions({ width: chartHost.current?.clientWidth || 600 }));
     observer.observe(chartHost.current);
-    return () => { observer.disconnect(); chart.remove(); seriesRef.current = null; };
+    return () => { observer.disconnect(); chart.remove(); chartRef.current = null; seriesRef.current = null; };
   }, []);
 
   useEffect(() => {
     const chart = chartRef.current;
-    if (!chart) return;
-    const series = chart.series()[0];
-    if (!series) return;
-    series.setData(visibleCandles.map((candle) => ({
-      time: candle.time as UTCTimestamp, open: candle.open, high: candle.high, low: candle.low, close: candle.close,
-    })));
-    chart.timeScale().fitContent();
+    const series = seriesRef.current;
+    if (!chart || !series) return;
+    if (cursor === lastRenderedCursor.current + 1 && cursor > 0 && candles[cursor]) {
+      const candle = candles[cursor];
+      series.update({ time: candle.time as UTCTimestamp, open: candle.open, high: candle.high, low: candle.low, close: candle.close });
+    } else {
+      series.setData(candles.slice(0, cursor + 1).map((candle) => ({
+        time: candle.time as UTCTimestamp, open: candle.open, high: candle.high, low: candle.low, close: candle.close,
+      })));
+      chart.timeScale().fitContent();
+    }
+    lastRenderedCursor.current = cursor;
   }, [candles, cursor]);
 
   useEffect(() => {
@@ -216,18 +222,21 @@ export default function BacktestingWorkspace() {
   }, [playing, speed, candles.length]);
 
   useEffect(() => {
-    if (!current || trades.length === 0) return;
+    if (!candles.length || !trades.length) return;
+    const replayTime = candles[cursor]?.time;
+    if (replayTime === undefined) return;
     setTrades((previous) => previous.map((trade) => {
-      if (trade.exit !== undefined || current.time <= trade.entryTime) return trade;
-      const stopHit = trade.side === "long" ? current.low <= trade.stop : current.high >= trade.stop;
-      const targetHit = trade.side === "long" ? current.high >= trade.target : current.low <= trade.target;
-      if (!stopHit && !targetHit) return trade;
+      if (replayTime <= trade.entryTime) return { ...trade, exit: undefined, exitTime: undefined, result: undefined, pnl: undefined };
+      const firstHit = candles.find((bar) => bar.time > trade.entryTime && bar.time <= replayTime &&
+        (trade.side === "long" ? bar.low <= trade.stop || bar.high >= trade.target : bar.high >= trade.stop || bar.low <= trade.target));
+      if (!firstHit) return { ...trade, exit: undefined, exitTime: undefined, result: undefined, pnl: undefined };
+      const stopHit = trade.side === "long" ? firstHit.low <= trade.stop : firstHit.high >= trade.stop;
       const exit = stopHit ? trade.stop : trade.target;
       const risk = Math.abs(trade.entry - trade.stop);
       const reward = trade.side === "long" ? exit - trade.entry : trade.entry - exit;
-      return { ...trade, exit, exitTime: current.time, result: reward >= 0 ? "win" : "loss", pnl: risk > 0 ? reward / risk : 0 };
+      return { ...trade, exit, exitTime: firstHit.time, result: reward >= 0 ? "win" : "loss", pnl: risk > 0 ? reward / risk : 0 };
     }));
-  }, [cursor]);
+  }, [cursor, candles]);
 
   async function importCsv(file: File) {
     setBusy(true); setPlaying(false); setStatus("Reading and validating historical candles…");
