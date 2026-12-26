@@ -112,7 +112,8 @@ function formatDate(timestamp: number) {
 export default function BacktestingWorkspace() {
   const chartHost = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
-  const seriesRef = useRef<{ setData: (data: Array<{ time: UTCTimestamp; open: number; high: number; low: number; close: number }>) => void; update: (data: { time: UTCTimestamp; open: number; high: number; low: number; close: number }) => void } | null>(null);\n  const lastRenderedCursor = useRef(-1);
+  const seriesRef = useRef<{ setData: (data: Array<{ time: UTCTimestamp; open: number; high: number; low: number; close: number }>) => void; update: (data: { time: UTCTimestamp; open: number; high: number; low: number; close: number }) => void } | null>(null);
+  const lastRenderedCursor = useRef(-1);
   const candlesRef = useRef<Candle[]>([]);
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [selectedId, setSelectedId] = useState("");
