@@ -4,7 +4,7 @@ run-name: Deploy development preview #${{ github.run_number }}
 on:
   push:
     branches:
-      - development
+      - edge/auth-foundation
   workflow_dispatch:
 
 permissions:
@@ -23,10 +23,10 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}dev/
     runs-on: ubuntu-latest
     steps:
-      - name: Check out development source
+      - name: Check out approved development source
         uses: actions/checkout@v4
         with:
-          ref: development
+          ref: edge/auth-foundation
           path: dev-src
 
       - name: Check out current live-site source
