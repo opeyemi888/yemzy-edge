@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CandlestickSeries, ColorType, createChart, type IChartApi, type UTCTimestamp } from "lightweight-charts";
 import "./BacktestingWorkspace.css";
 
-type Candle = { time: number; open: number; high: number; low: number; close: number; volume: number };
+type Candle = { time: number; open: number; high: number; low: number; close: number; askOpen?: number; askHigh?: number; askLow?: number; askClose?: number; volume: number };
 type Dataset = { id: string; symbol: string; source: string; count: number; firstTime: number; lastTime: number; importedAt: number };
 type SimTrade = { id: string; side: "long" | "short"; entryTime: number; entry: number; stop: number; target: number; exitTime?: number; exit?: number; result?: "win" | "loss"; pnl?: number };
 const DB_NAME = "yemzy-edge-backtesting";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const MAX_IN_MEMORY_CANDLES = 300000;
 const SESSION_KEY = "yemzy-edge-backtest-session-v1";
 
@@ -57,6 +57,49 @@ function parseCsvLine(line: string, delimiter: string): string[] {
   return cells;
 }
 
+
+function parseHistDataTimestamp(value: string): number {
+  const match = /^(\\d{8})\\s+(\\d{9})$/.exec(value.trim());
+  if (!match) return NaN;
+  const date = match[1], clock = match[2];
+  const year = Number(date.slice(0, 4)), month = Number(date.slice(4, 6)), day = Number(date.slice(6, 8));
+  const hour = Number(clock.slice(0, 2)), minute = Number(clock.slice(2, 4)), second = Number(clock.slice(4, 6)), ms = Number(clock.slice(6, 9));
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return NaN;
+  return Math.floor(Date.UTC(year, month - 1, day, hour, minute, second, ms) / 1000) + 5 * 3600;
+}
+
+function parseHistDataTicks(raw: string): { candles: Candle[]; ticks: number; swappedLegacyColumns: boolean; rejected: number } {
+  const rows = raw.replace(/^\\uFEFF/, "").split(/\\r?\\n/).filter((line) => line.trim());
+  const parsed: Array<{ time: number; first: number; second: number; volume: number }> = [];
+  let rejected = 0, secondAboveFirst = 0;
+  for (const line of rows) {
+    const cells = parseCsvLine(line, ",");
+    if (cells.length !== 4) { rejected += 1; continue; }
+    const time = parseHistDataTimestamp(cells[0]);
+    const first = Number(cells[1]), second = Number(cells[2]), volume = Number(cells[3]) || 0;
+    if (!Number.isFinite(time) || !Number.isFinite(first) || !Number.isFinite(second) || first <= 0 || second <= 0) { rejected += 1; continue; }
+    if (second >= first) secondAboveFirst += 1;
+    parsed.push({ time, first, second, volume });
+  }
+  if (parsed.length < 2) throw new Error("No valid HistData tick quotes found. Expected timestamp,bid,ask,volume rows.");
+  const swappedLegacyColumns = secondAboveFirst < parsed.length / 2;
+  const ticks = parsed.map((row) => ({ time: row.time, bid: swappedLegacyColumns ? row.second : row.first, ask: swappedLegacyColumns ? row.first : row.second, volume: row.volume }));
+  const valid = ticks.filter((tick) => tick.ask >= tick.bid);
+  if (valid.length < ticks.length * 0.99) throw new Error("Inconsistent Bid/Ask ordering detected. Import stopped to avoid misleading spreads.");
+  const byMinute = new Map<number, Candle>();
+  for (const tick of valid) {
+    const bucket = Math.floor(tick.time / 60) * 60;
+    const candle = byMinute.get(bucket);
+    if (!candle) byMinute.set(bucket, { time: bucket, open: tick.bid, high: tick.bid, low: tick.bid, close: tick.bid, askOpen: tick.ask, askHigh: tick.ask, askLow: tick.ask, askClose: tick.ask, volume: tick.volume });
+    else {
+      candle.high = Math.max(candle.high, tick.bid); candle.low = Math.min(candle.low, tick.bid); candle.close = tick.bid;
+      candle.askHigh = Math.max(candle.askHigh ?? tick.ask, tick.ask); candle.askLow = Math.min(candle.askLow ?? tick.ask, tick.ask);
+      candle.askClose = tick.ask; candle.volume += tick.volume;
+    }
+  }
+  return { candles: [...byMinute.values()].sort((a, b) => a.time - b.time), ticks: valid.length, swappedLegacyColumns, rejected };
+}
+
 function candleFromRow(row: string[], headers: string[]): Candle | null {
   const values = new Map(headers.map((header, index) => [header, row[index] ?? ""]));
   const pick = (...names: string[]) => {
@@ -102,6 +145,9 @@ function aggregateCandles(source: Candle[], timeframe: string): Candle[] {
       existing.high = Math.max(existing.high, candle.high);
       existing.low = Math.min(existing.low, candle.low);
       existing.close = candle.close;
+      if (candle.askHigh !== undefined) existing.askHigh = Math.max(existing.askHigh ?? candle.askHigh, candle.askHigh);
+      if (candle.askLow !== undefined) existing.askLow = Math.min(existing.askLow ?? candle.askLow, candle.askLow);
+      if (candle.askClose !== undefined) existing.askClose = candle.askClose;
       existing.volume += candle.volume;
     }
   }
@@ -129,7 +175,7 @@ export default function BacktestingWorkspace() {
   const [cursor, setCursor] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [status, setStatus] = useState("Import a genuine historical OHLC CSV file to begin.");
+  const [status, setStatus] = useState("Import HistData Generic ASCII Tick CSV (Bid/Ask) or a supported OHLC CSV to begin.");
   const [busy, setBusy] = useState(false);
   const [side, setSide] = useState<"long" | "short">("long");
   const [stopDistance, setStopDistance] = useState("0.0020");
@@ -242,10 +288,16 @@ export default function BacktestingWorkspace() {
     if (replayTime === undefined) return;
     setTrades((previous) => previous.map((trade) => {
       if (replayTime <= trade.entryTime) return { ...trade, exit: undefined, exitTime: undefined, result: undefined, pnl: undefined };
-      const firstHit = candles.find((bar) => bar.time > trade.entryTime && bar.time <= replayTime &&
-        (trade.side === "long" ? bar.low <= trade.stop || bar.high >= trade.target : bar.high >= trade.stop || bar.low <= trade.target));
+      const firstHit = candles.find((bar) => {
+        if (bar.time <= trade.entryTime || bar.time > replayTime) return false;
+        const hi = trade.side === "long" ? bar.high : (bar.askHigh ?? bar.high);
+        const lo = trade.side === "long" ? bar.low : (bar.askLow ?? bar.low);
+        return trade.side === "long" ? lo <= trade.stop || hi >= trade.target : hi >= trade.stop || lo <= trade.target;
+      });
       if (!firstHit) return { ...trade, exit: undefined, exitTime: undefined, result: undefined, pnl: undefined };
-      const stopHit = trade.side === "long" ? firstHit.low <= trade.stop : firstHit.high >= trade.stop;
+      const exitHigh = trade.side === "long" ? firstHit.high : (firstHit.askHigh ?? firstHit.high);
+      const exitLow = trade.side === "long" ? firstHit.low : (firstHit.askLow ?? firstHit.low);
+      const stopHit = trade.side === "long" ? exitLow <= trade.stop : exitHigh >= trade.stop;
       const exit = stopHit ? trade.stop : trade.target;
       const risk = Math.abs(trade.entry - trade.stop);
       const reward = trade.side === "long" ? exit - trade.entry : trade.entry - exit;
@@ -257,6 +309,34 @@ export default function BacktestingWorkspace() {
     setBusy(true); setPlaying(false); setStatus("Reading and validating historical candles…");
     try {
       const text = await file.text();
+      const histDataMatch = /^DAT_ASCII_[A-Z0-9]+_T_/i.test(file.name);
+      if (histDataMatch) {
+        const parsedTicks = parseHistDataTicks(text);
+        const data = parsedTicks.candles;
+        if (data.length < 2) throw new Error("At least two minute candles are required for replay.");
+        const pairCode = file.name.match(/^DAT_ASCII_([A-Z0-9]+)_T_/i)?.[1] || selectedSymbol.replace("/", "");
+        const symbol = pairCode.length === 6 ? `${pairCode.slice(0,3)}/${pairCode.slice(3)}` : selectedSymbol;
+        const id = `${pairCode}-${Date.now()}`;
+        const metadata: Dataset = { id, symbol, source: `HistData Generic ASCII tick quotes · Bid/Ask · fixed EST (UTC−05:00)${parsedTicks.swappedLegacyColumns ? " · legacy columns normalized" : ""}`, count: data.length, firstTime: data[0].time, lastTime: data[data.length - 1].time, importedAt: Date.now() };
+        const db = await openDatabase();
+        await new Promise<void>((resolve, reject) => {
+          const transaction = db.transaction(["datasets", "candles"], "readwrite");
+          transaction.objectStore("datasets").put(metadata);
+          const store = transaction.objectStore("candles");
+          for (const candle of data) store.put({ ...candle, id: `${id}:${String(candle.time).padStart(12, "0")}`, datasetId: id });
+          transaction.oncomplete = () => resolve();
+          transaction.onerror = () => reject(transaction.error || new Error("Could not save HistData candles."));
+          transaction.onabort = () => reject(transaction.error || new Error("HistData import was interrupted."));
+        });
+        db.close();
+        await refreshDatasets();
+        setSelectedId(id); setSelectedSymbol(symbol); setMarketType("Forex");
+        setDateFrom(new Date(data[0].time * 1000).toISOString().slice(0, 10));
+        setDateTo(new Date(data[data.length - 1].time * 1000).toISOString().slice(0, 10));
+        setTimeframe("1m");
+        setStatus(`Imported ${parsedTicks.ticks.toLocaleString()} Bid/Ask ticks into ${data.length.toLocaleString()} genuine 1-minute candles. ${parsedTicks.swappedLegacyColumns ? "Legacy quote columns were reversed and have been normalized. " : ""}${parsedTicks.rejected ? `${parsedTicks.rejected} invalid rows skipped. ` : ""}Missing minutes remain missing.`);
+        return;
+      }
       const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((line) => line.trim());
       if (lines.length < 3) throw new Error("The CSV needs a header and at least two candle rows.");
       const firstLine = lines[0];
@@ -309,7 +389,7 @@ export default function BacktestingWorkspace() {
     if (!Number.isFinite(stopGap) || !Number.isFinite(targetGap) || stopGap <= 0 || targetGap <= 0) {
       setStatus("Enter positive stop-loss and take-profit distances in price units."); return;
     }
-    const entry = current.close;
+    const entry = side === "long" ? (current.askClose ?? current.close) : current.close;
     const direction = side === "long" ? 1 : -1;
     setTrades((previous) => [...previous, {
       id: `trade-${Date.now()}`, side, entryTime: current.time, entry,
@@ -340,7 +420,7 @@ export default function BacktestingWorkspace() {
       <div className="backtest-data-panel">
         <div className="backtest-panel-heading"><div><strong>Historical data library</strong><span>Choose a market and instrument, then import its genuine OHLC history. Imported candles stay in this browser on this device.</span></div><label className="backtest-import-button">{busy ? "Processing…" : "＋ Import candles"}<input type="file" accept=".csv,text/csv,.txt,text/plain" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (file) void importCsv(file); event.currentTarget.value = ""; }} /></label></div>
         <div className="backtest-instrument-row"><label>Market<select value={marketType} onChange={(event) => { const next = event.target.value; setMarketType(next); setSelectedSymbol(next === "Forex" ? "EUR/USD" : next === "Crypto" ? "BTC/USDT" : next === "Metals" ? "XAU/USD" : next === "Indices" ? "US100" : "AAPL"); }}><option>Forex</option><option>Crypto</option><option>Metals</option><option>Indices</option><option>Stocks</option></select></label><label>Instrument<select value={selectedSymbol} onChange={(event) => setSelectedSymbol(event.target.value)}>{(marketType === "Forex" ? ["EUR/USD","GBP/USD","USD/JPY","GBP/JPY","AUD/USD","USD/CAD","NZD/USD","EUR/GBP","EUR/JPY"] : marketType === "Crypto" ? ["BTC/USDT","ETH/USDT","BNB/USDT","SOL/USDT","XRP/USDT","ADA/USDT"] : marketType === "Metals" ? ["XAU/USD","XAG/USD"] : marketType === "Indices" ? ["US100","US500","US30","GER40","UK100"] : ["AAPL","MSFT","NVDA","TSLA","AMZN","GOOGL"]).map((symbol) => <option key={symbol} value={symbol}>{symbol}</option>)}</select></label><span className="backtest-instrument-note">Instrument labels organise your imported datasets; actual availability depends on the historical source.</span></div>
-        {datasets.length > 0 ? <div className="backtest-dataset-row"><label>Dataset<select value={selectedId} onChange={(event) => { const id = event.target.value; setSelectedId(id); const item = datasets.find((dataset) => dataset.id === id); setDateFrom(item ? new Date(item.firstTime * 1000).toISOString().slice(0, 10) : ""); setDateTo(item ? new Date(item.lastTime * 1000).toISOString().slice(0, 10) : ""); }}><option value="">Choose historical dataset</option>{datasets.map((item) => <option key={item.id} value={item.id}>{item.symbol} · {item.count.toLocaleString()} candles</option>)}</select></label><div className="backtest-coverage"><span>Available coverage</span><strong>{selectedDataset ? `${formatDate(selectedDataset.firstTime)} — ${formatDate(selectedDataset.lastTime)}` : "—"}</strong></div><label>From<input type="date" value={dateFrom} min={selectedDataset ? new Date(selectedDataset.firstTime * 1000).toISOString().slice(0, 10) : undefined} max={dateTo || undefined} onChange={(event) => setDateFrom(event.target.value)} /></label><label>To<input type="date" value={dateTo} min={dateFrom || undefined} max={selectedDataset ? new Date(selectedDataset.lastTime * 1000).toISOString().slice(0, 10) : undefined} onChange={(event) => setDateTo(event.target.value)} /></label></div> : <div className="backtest-empty-data"><strong>Your historical library is empty.</strong><p>Import a CSV from a historical-data provider. EDGE will validate real OHLC values and will never generate replacement candles.</p></div>}
+        {datasets.length > 0 ? <div className="backtest-dataset-row"><label>Dataset<select value={selectedId} onChange={(event) => { const id = event.target.value; setSelectedId(id); const item = datasets.find((dataset) => dataset.id === id); setDateFrom(item ? new Date(item.firstTime * 1000).toISOString().slice(0, 10) : ""); setDateTo(item ? new Date(item.lastTime * 1000).toISOString().slice(0, 10) : ""); }}><option value="">Choose historical dataset</option>{datasets.map((item) => <option key={item.id} value={item.id}>{item.symbol} · {item.count.toLocaleString()} candles</option>)}</select></label><div className="backtest-coverage"><span>Available coverage</span><strong>{selectedDataset ? `${formatDate(selectedDataset.firstTime)} — ${formatDate(selectedDataset.lastTime)}` : "—"}</strong></div><label>From<input type="date" value={dateFrom} min={selectedDataset ? new Date(selectedDataset.firstTime * 1000).toISOString().slice(0, 10) : undefined} max={dateTo || undefined} onChange={(event) => setDateFrom(event.target.value)} /></label><label>To<input type="date" value={dateTo} min={dateFrom || undefined} max={selectedDataset ? new Date(selectedDataset.lastTime * 1000).toISOString().slice(0, 10) : undefined} onChange={(event) => setDateTo(event.target.value)} /></label></div> : <div className="backtest-empty-data"><strong>Your historical library is empty.</strong><p>Import HistData Generic ASCII Tick CSV (Bid/Ask) or a supported OHLC CSV. EDGE preserves missing periods and does not invent prices.</p></div>}
       </div>
       <div className="backtest-chart-panel">
         <div className="backtest-chart-toolbar"><div><strong>{selectedDataset?.symbol || "Select an instrument"}</strong><span>{timeframe} · {current ? formatDate(current.time) : "No replay loaded"}</span></div><label>Timeframe<select value={timeframe} onChange={(event) => setTimeframe(event.target.value)}><option value="1m">1 minute</option><option value="5m">5 minutes</option><option value="15m">15 minutes</option><option value="30m">30 minutes</option><option value="1h">1 hour</option><option value="4h">4 hours</option><option value="1D">Daily</option><option value="1W">Weekly</option><option value="1M">Monthly</option><option value="1Y">Yearly</option></select></label></div>
@@ -349,12 +429,12 @@ export default function BacktestingWorkspace() {
         <div className="backtest-progress"><span>{candles.length ? `Candle ${(cursor + 1).toLocaleString()} of ${candles.length.toLocaleString()}` : "Waiting for data"}</span><input aria-label="Replay position" type="range" min="0" max={Math.max(0, candles.length - 1)} value={cursor} disabled={!candles.length} onChange={(event) => { setPlaying(false); setCursor(Number(event.target.value)); }} /><span>{candles.length ? `${Math.round(((cursor + 1) / candles.length) * 100)}%` : "0%"}</span></div>
       </div>
       <div className="backtest-lower-grid">
-        <div className="backtest-trade-panel"><div className="backtest-panel-heading"><div><strong>Simulated trade</strong><span>Orders execute at the visible candle close.</span></div></div><div className="backtest-order-form"><div className="backtest-side-switch"><button type="button" className={side === "long" ? "active" : ""} onClick={() => setSide("long")}>Buy / Long</button><button type="button" className={side === "short" ? "active" : ""} onClick={() => setSide("short")}>Sell / Short</button></div><label>Stop-loss distance<input inputMode="decimal" value={stopDistance} onChange={(event) => setStopDistance(event.target.value)} /></label><label>Take-profit distance<input inputMode="decimal" value={targetDistance} onChange={(event) => setTargetDistance(event.target.value)} /></label><button type="button" className="backtest-open-trade" disabled={!current} onClick={addTrade}>Place simulated trade</button></div></div>
+        <div className="backtest-trade-panel"><div className="backtest-panel-heading"><div><strong>Simulated trade</strong><span>Buy entries use Ask and exits use Bid; sell entries use Bid and exits use Ask when Bid/Ask history is available.</span></div></div><div className="backtest-order-form"><div className="backtest-side-switch"><button type="button" className={side === "long" ? "active" : ""} onClick={() => setSide("long")}>Buy / Long</button><button type="button" className={side === "short" ? "active" : ""} onClick={() => setSide("short")}>Sell / Short</button></div><label>Stop-loss distance<input inputMode="decimal" value={stopDistance} onChange={(event) => setStopDistance(event.target.value)} /></label><label>Take-profit distance<input inputMode="decimal" value={targetDistance} onChange={(event) => setTargetDistance(event.target.value)} /></label><button type="button" className="backtest-open-trade" disabled={!current} onClick={addTrade}>Place simulated trade</button></div></div>
         <div className="backtest-stats-panel"><div className="backtest-panel-heading"><div><strong>Replay statistics</strong><span>Only completed simulated trades are counted.</span></div></div><div className="backtest-stat-grid"><div><span>Closed trades</span><strong>{completedTrades.length}</strong></div><div><span>Win rate</span><strong>{completedTrades.length ? `${Math.round((wins / completedTrades.length) * 100)}%` : "—"}</strong></div><div><span>Net R</span><strong>{completedTrades.length ? netR.toFixed(2) : "—"}</strong></div></div><label className="backtest-session-name">Session name<input value={sessionName} onChange={(event) => setSessionName(event.target.value)} /></label><button type="button" className="backtest-save-session" disabled={!selectedId} onClick={saveSession}>Save replay session</button>{savedMessage && <small className="backtest-saved-message">{savedMessage}</small>}</div>
       </div>
       <div className="backtest-trade-log"><div className="backtest-panel-heading"><div><strong>Trade log</strong><span>Unrealised trades remain open until a future visible candle reaches SL or TP.</span></div></div>{trades.length ? <div className="backtest-trade-table"><div className="backtest-trade-table-head"><span>Side</span><span>Entry</span><span>Stop</span><span>Target</span><span>Result</span></div>{trades.map((trade) => <div className="backtest-trade-table-row" key={trade.id}><span>{trade.side.toUpperCase()}</span><span>{trade.entry.toFixed(5)}</span><span>{trade.stop.toFixed(5)}</span><span>{trade.target.toFixed(5)}</span><span>{trade.exit === undefined ? "OPEN" : `${trade.result?.toUpperCase()} · ${(trade.pnl || 0).toFixed(2)}R`}</span></div>)}</div> : <p className="backtest-no-trades">No simulated trades yet. Advance the replay and place your first practice trade.</p>}</div>
       <p className="backtest-status" role="status">{status}</p>
-      <p className="backtest-disclaimer">Educational simulation only. Imported data accuracy, broker spreads, slippage and execution assumptions affect results. When one candle touches both stop and target, EDGE assumes the stop was hit first. No live orders are sent.</p>
+      <p className="backtest-disclaimer">Educational simulation only. Bid/Ask execution is used when tick quotes are available; imported data quality, gaps, broker differences and slippage affect results. When one candle touches both stop and target, EDGE assumes the stop was hit first. No live orders are sent.</p>
     </section>
   );
 }
