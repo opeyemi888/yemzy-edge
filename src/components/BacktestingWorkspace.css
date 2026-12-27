@@ -611,3 +611,26 @@
  .chart-tools-popover .backtest-tool-items{max-height:32dvh!important}
  .chart-tools-popover .backtest-tool-item>button:first-child{min-height:36px!important}
 }
+
+
+/* Floating edit controls attach to the selected chart drawing. */
+.backtest-workspace-screen .backtest-floating-drawing-toolbar{
+  position:absolute!important;z-index:50!important;display:flex!important;flex-wrap:nowrap!important;
+  align-items:center!important;gap:7px!important;width:max-content!important;max-width:calc(100% - 16px)!important;
+  min-height:36px!important;padding:6px 8px!important;overflow-x:auto!important;
+  border:1px solid #52647c!important;border-radius:8px!important;
+  background:rgba(13,23,38,.97)!important;box-shadow:0 8px 24px rgba(0,0,0,.45)!important;
+  backdrop-filter:blur(12px)!important;
+}
+.backtest-floating-drawing-toolbar .drawing-edit-title{flex:none;color:#f0f5fc;font-size:9px;font-weight:800;text-transform:capitalize}
+.backtest-floating-drawing-toolbar label{display:flex;flex:none;align-items:center;gap:4px;color:#aebbd0;font-size:9px}
+.backtest-floating-drawing-toolbar input[type=color]{width:25px!important;height:23px!important;padding:1px!important;border:1px solid #40536b!important;border-radius:4px!important;background:#142236!important}
+.backtest-floating-drawing-toolbar select{min-height:24px!important;padding:2px 5px!important;border:1px solid #40536b!important;border-radius:4px!important;background:#142236!important;color:#e4ebf5!important;font-size:9px!important}
+.backtest-floating-drawing-toolbar>button{flex:none!important;min-height:25px!important;padding:3px 8px!important;border:1px solid #465a73!important;border-radius:5px!important;background:#1b2b40!important;color:#e8eef7!important;font-size:9px!important}
+.backtest-floating-drawing-toolbar>button:first-of-type{border-color:#a94c5b!important;background:#572b37!important;color:#fff!important}
+.backtest-drawing-layer{overflow:visible}
+@media(max-width:680px){
+ .backtest-workspace-screen .backtest-floating-drawing-toolbar{gap:5px!important;min-height:33px!important;padding:5px 6px!important}
+ .backtest-floating-drawing-toolbar label{font-size:8px}
+ .backtest-floating-drawing-toolbar input[type=color]{width:22px!important;height:21px!important}
+}
