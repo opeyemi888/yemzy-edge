@@ -11,21 +11,23 @@ python3 tools/historical_data/ingest_histdata.py \
   --symbol EURUSD
 ```
 
-## HistData automatic downloader (private research only)
+## HistData automatic multi-pair downloader (private research only)
 
-An optional adapter uses the community-maintained `histdata-fetcher` client to request monthly tick batches sequentially, then sends each batch through the same validator and candle builder.
+The downloader requests data month-by-month, one pair at a time, and resumes completed months from their manifests. It does not require you to manually select or import each downloaded CSV.
 
 ```bash
 python3 -m pip install histdata-fetcher
 python3 tools/historical_data/fetch_histdata.py \
-  --symbol EURUSD \
+  --symbols EURUSD,GBPUSD,USDJPY,AUDUSD,USDCAD,USDCHF,NZDUSD \
   --start-date 2000-05-01 \
   --end-date 2000-05-31 \
   --output ./private-edge-research \
   --acknowledge-personal-private-use
 ```
 
-**Important:** this downloader is deliberately restricted to personal/private research. HistData's published material is offered for traders' own testing, and the community fetcher's documentation describes personal/educational use with redistribution restrictions. Do not put these downloads in a shared EDGE dataset, cloud bucket, public artifact, or user-facing API. Do not use the adapter for commercial/public delivery unless HistData gives written permission covering automated acquisition, commercial product use, storage, and redistribution. The script has no publishing/upload function.
+Use a realistic date range for the first run. The downloader fetches each month sequentially and records completed, empty, unavailable, and failed months in `download_report.json`. Re-running the same command skips months whose manifest and compressed candle file both exist. Use `--no-resume` only when you deliberately want to re-fetch completed months.
+
+**Important:** this downloader is deliberately restricted to personal/private research. HistData's published material is offered for traders' own testing, and the community fetcher's documentation describes personal/educational use with redistribution restrictions. Do not publish these downloads, expose them through a shared EDGE dataset/API, or give friends direct access to the source files unless HistData gives written permission covering that use. The script has no cloud upload or publishing function. A private app login does not itself change the source data licence.
 
 The client scrapes HistData's website flow rather than using an official API. It downloads one month at a time with one worker to limit load. Website changes may break it. See [histdata-fetcher](https://github.com/Njenjo/histdata-fetcher) and [HistData's download page](https://www.histdata.com/download-free-forex-data/).
 
