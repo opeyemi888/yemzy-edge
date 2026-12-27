@@ -134,7 +134,7 @@ async function readImportText(file: File): Promise<string> {
 
 function parseEdgeJsonl(text: string): Candle[] {
   const parsed: Candle[] = [];
-  for (const [index, line] of text.split(/\\r?\\n/).entries()) {
+  for (const [index, line] of text.split(/\r?\n/).entries()) {
     if (!line.trim()) continue;
     let row: Record<string, unknown>;
     try { row = JSON.parse(line) as Record<string, unknown>; }
