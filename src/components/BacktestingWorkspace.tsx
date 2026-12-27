@@ -249,7 +249,6 @@ export default function BacktestingWorkspace() {
     });
     db.close();
     setDatasets(all.sort((a, b) => b.importedAt - a.importedAt));
-    if (!selectedId && all[0]) setSelectedId(all[0].id);
   }, [selectedId]);
 
   useEffect(() => { refreshDatasets().catch((error) => setStatus(error instanceof Error ? error.message : "Could not load local datasets.")); }, [refreshDatasets]);
@@ -258,7 +257,7 @@ export default function BacktestingWorkspace() {
   useEffect(() => { localStorage.setItem("yemzy-edge-chart-favourites-v1", JSON.stringify(favouriteTools)); }, [favouriteTools]);
 
   useEffect(() => {
-    if (!selectedId) { setCandles([]); setCursor(0); return; }
+    if (!selectedId) { candlesRef.current = []; setCandles([]); setCursor(0); setTrades([]); setPositionPreview(null); setBusy(false); return; }
     let cancelled = false;
     setBusy(true);
     (async () => {
@@ -531,7 +530,7 @@ export default function BacktestingWorkspace() {
       <div className="backtest-chart-layout">
 
         <div className="backtest-chart-panel">
-        <div className="backtest-chart-toolbar"><div><strong>{selectedDataset?.symbol || selectedSymbol}</strong><span>{timeframe} · {current ? formatDate(current.time) : "No replay loaded"}</span></div><button type="button" className="backtest-expand-chart" onClick={() => { const target = chartHost.current?.parentElement; if (target && !document.fullscreenElement) void target.requestFullscreen?.(); else if (document.fullscreenElement) void document.exitFullscreen?.(); }} aria-label="Expand chart">⛶</button></div>
+        <div className="backtest-chart-toolbar"><div><strong>{selectedSymbol}</strong><span>{timeframe} · {current ? formatDate(current.time) : "No replay loaded"}</span></div><button type="button" className="backtest-expand-chart" onClick={() => { const target = chartHost.current?.parentElement; if (target && !document.fullscreenElement) void target.requestFullscreen?.(); else if (document.fullscreenElement) void document.exitFullscreen?.(); }} aria-label="Expand chart">⛶</button></div>
         <div className={`backtest-chart-canvas ${drawingTool === "cursor" ? "drawing-cursor" : "drawing-active"}`} ref={chartHost} onPointerDown={(event) => {
           if (drawingTool === "cursor") return;
           if (drawingTool === "long-position" || drawingTool === "short-position") {
@@ -604,8 +603,8 @@ export default function BacktestingWorkspace() {
         </div>
         <div className="backtest-chart-drawing-tools" aria-label="Chart controls">
           <button type="button" className={chartPanel==="timeframe"?"active":""} aria-expanded={chartPanel==="timeframe"} onClick={()=>setChartPanel((value)=>value==="timeframe"?null:"timeframe")}><span className="chart-control-icon">◷</span><strong>{timeframe.toUpperCase()}</strong></button>
-          <button type="button" className={chartPanel==="tools"?"active":""} aria-expanded={chartPanel==="tools"} onClick={()=>setChartPanel((value)=>value==="tools"?null:"tools")}><span className="chart-control-icon">✎</span><strong>Draw</strong></button>
-          <button type="button" className="chart-replay-soon" disabled title="Bar Replay controls are coming in a later update"><span className="chart-control-icon">▷</span><strong>Replay</strong></button>
+          <button type="button" className={chartPanel==="tools"?"active":""} aria-expanded={chartPanel==="tools"} onClick={()=>setChartPanel((value)=>value==="tools"?null:"tools")}><span className="chart-control-icon">✎</span></button>
+          <button type="button" className="chart-replay-soon" disabled title="Bar Replay controls are coming in a later update"><span className="chart-control-icon">▷</span></button>
         </div>
         {chartPanel&&<div className="chart-tools-popover" role="dialog" aria-label={chartPanel==="timeframe"?"Select timeframe":"Drawing tools"}>
           {chartPanel==="timeframe"?<><div className="chart-popover-heading"><strong>Timeframe</strong><span>Choose chart interval</span></div><div className="chart-timeframe-options">{["1m","5m","15m","30m","1h","4h","1D","1W","1M"].map((item)=><button type="button" key={item} className={timeframe===item?"active":""} onClick={()=>{setTimeframe(item);try{localStorage.setItem("yemzy-edge-chart-timeframe-v1",item);}catch{/* Ignore unavailable storage. */}setChartPanel(null);}}>{item.toUpperCase()}</button>)}</div></>:<>
