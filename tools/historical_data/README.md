@@ -1,18 +1,8 @@
-# YEMZY EDGE Historical Data Engine (Stage 1)
+# YEMZY EDGE Historical Data Engine
 
-This is the first provider-independent ingestion pipeline. It converts a permitted local historical source file into compressed, UTC-aligned 1-minute Bid/Ask candles and a coverage manifest.
+Stage 1 ingests historical tick files into compressed UTC 1-minute Bid/Ask candles with a coverage manifest.
 
-## Current input adapter
-
-- HistData Generic ASCII tick CSV: timestamp, quote column 1, quote column 2, volume.
-- HistData's fixed UTC-05:00 timestamp convention is the default (no daylight-saving adjustment).
-- Older archives can have reversed quote columns. The default majority heuristic is recorded in the manifest and can be overridden.
-- Identical timestamp/quote ticks are deduplicated.
-- Invalid/non-positive quotes and crossed quotes are excluded.
-- Candles preserve Bid and Ask OHLC separately.
-- Missing minutes are reported; **no candles are fabricated**.
-
-## Run locally
+## Local file ingestion
 
 ```bash
 python3 tools/historical_data/ingest_histdata.py \
@@ -21,20 +11,34 @@ python3 tools/historical_data/ingest_histdata.py \
   --symbol EURUSD
 ```
 
-Override quote handling if the archive's column order is known:
+## HistData automatic downloader (private research only)
+
+An optional adapter uses the community-maintained `histdata-fetcher` client to request monthly tick batches sequentially, then sends each batch through the same validator and candle builder.
 
 ```bash
-python3 tools/historical_data/ingest_histdata.py --input ticks.csv --output ./out --symbol EURUSD --swap-columns never
+python3 -m pip install histdata-fetcher
+python3 tools/historical_data/fetch_histdata.py \
+  --symbol EURUSD \
+  --start-date 2000-05-01 \
+  --end-date 2000-05-31 \
+  --output ./private-edge-research \
+  --acknowledge-personal-private-use
 ```
 
-Output:
-- `SYMBOL_1m_bid-ask.jsonl.gz`: one genuine 1-minute candle per minute containing ticks.
-- `SYMBOL_manifest.json`: date coverage, tick/candle counts, duplicate count, source convention, SHA-256, quote normalisation and gap report.
+**Important:** this downloader is deliberately restricted to personal/private research. HistData's published material is offered for traders' own testing, and the community fetcher's documentation describes personal/educational use with redistribution restrictions. Do not put these downloads in a shared EDGE dataset, cloud bucket, public artifact, or user-facing API. Do not use the adapter for commercial/public delivery unless HistData gives written permission covering automated acquisition, commercial product use, storage, and redistribution. The script has no publishing/upload function.
 
-## Data rights and publication gate
+The client scrapes HistData's website flow rather than using an official API. It downloads one month at a time with one worker to limit load. Website changes may break it. See [histdata-fetcher](https://github.com/Njenjo/histdata-fetcher) and [HistData's download page](https://www.histdata.com/download-free-forex-data/).
 
-The manifest deliberately labels source rights as `UNVERIFIED_DO_NOT_REDISTRIBUTE`. This pipeline is for local ingestion/testing only until the source's current terms or written permission explicitly allow central storage and delivery to EDGE users. A free download is not, by itself, redistribution permission.
+## Data guarantees and limits
 
-## Current limits / next integration
+- HistData fixed UTC-05:00 timestamps are converted to UTC (no DST).
+- Legacy reversed quote columns are detected and recorded.
+- Bid and Ask OHLC are kept separately.
+- Identical timestamp/quote ticks are deduplicated.
+- Missing minutes are reported; no candles are fabricated.
+- Forex volume is not supplied as meaningful traded volume by this source.
+- Each output manifest records the provider rights status and data checksum.
 
-This milestone is a local-file ingestion engine. It does not yet fetch from providers, upload to object storage, publish shared datasets, or schedule downloads. Those adapters are intentionally gated on verified data rights and an approved storage destination. The next stages are a licensed source adapter, private object storage uploader, catalogue API, and coverage-aware Backtesting data loader.
+## Shared EDGE provider gate
+
+The HistData adapter is **not an approved shared-data provider**. The shared catalogue/storage pipeline must reject this source until written permission is recorded. A free download or MIT-licensed downloader code does not grant rights to redistribute the underlying market data.
