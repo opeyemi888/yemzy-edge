@@ -211,7 +211,7 @@ export default function BacktestingWorkspace() {
   const [marketType, setMarketType] = useState("Forex");
   const [selectedSymbol, setSelectedSymbol] = useState("EUR/USD");
   const [fxSearch, setFxSearch] = useState("");
-  const [fxGroup, setFxGroup] = useState("Major pairs");
+
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [showBacktestingTools, setShowBacktestingTools] = useState(false);
   const [showDataLibrary, setShowDataLibrary] = useState(false);
