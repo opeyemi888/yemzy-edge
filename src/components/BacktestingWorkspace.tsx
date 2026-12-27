@@ -3,7 +3,7 @@ import { CandlestickSeries, ColorType, createChart, type IChartApi, type UTCTime
 import "./BacktestingWorkspace.css";
 
 type Candle = { time: number; open: number; high: number; low: number; close: number; askOpen?: number; askHigh?: number; askLow?: number; askClose?: number; volume: number };
-type Dataset = { id: string; symbol: string; source: string; count: number; firstTime: number; lastTime: number; importedAt: number };
+type Dataset = { id: string; symbol: string; source: string; licenseStatus?: string; count: number; firstTime: number; lastTime: number; importedAt: number };
 type SimTrade = { id: string; side: "long" | "short"; entryTime: number; entry: number; stop: number; target: number; exitTime?: number; exit?: number; result?: "win" | "loss"; pnl?: number };
 const DB_NAME = "yemzy-edge-backtesting";
 const DB_VERSION = 3;
@@ -123,6 +123,41 @@ function candleFromRow(row: string[], headers: string[]): Candle | null {
   return { time: timestamp, open, high, low, close, volume };
 }
 
+async function readImportText(file: File): Promise<string> {
+  if (!file.name.toLowerCase().endsWith(".gz")) return file.text();
+  if (typeof DecompressionStream === "undefined") {
+    throw new Error("This browser cannot open gzip datasets. Use a recent version of Chrome or Edge.");
+  }
+  const stream = file.stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).text();
+}
+
+function parseEdgeJsonl(text: string): Candle[] {
+  const parsed: Candle[] = [];
+  for (const [index, line] of text.split(/\\r?\\n/).entries()) {
+    if (!line.trim()) continue;
+    let row: Record<string, unknown>;
+    try { row = JSON.parse(line) as Record<string, unknown>; }
+    catch { throw new Error(`Invalid JSONL candle on line ${index + 1}.`); }
+    const time = Number(row.time);
+    const open = Number(row.bidOpen), high = Number(row.bidHigh);
+    const low = Number(row.bidLow), close = Number(row.bidClose);
+    const askOpen = Number(row.askOpen), askHigh = Number(row.askHigh);
+    const askLow = Number(row.askLow), askClose = Number(row.askClose);
+    if (![time, open, high, low, close, askOpen, askHigh, askLow, askClose].every(Number.isFinite) ||
+        time <= 0 || Math.min(open, high, low, close, askOpen, askHigh, askLow, askClose) <= 0 ||
+        high < Math.max(open, close, low) || low > Math.min(open, close, high) ||
+        askHigh < Math.max(askOpen, askClose, askLow) || askLow > Math.min(askOpen, askClose, askHigh)) {
+      throw new Error(`Invalid Bid/Ask OHLC values on JSONL line ${index + 1}.`);
+    }
+    parsed.push({ time, open, high, low, close, askOpen, askHigh, askLow, askClose, volume: 0 });
+  }
+  parsed.sort((a, b) => a.time - b.time);
+  const unique = parsed.filter((candle, index) => index === 0 || candle.time !== parsed[index - 1].time);
+  if (unique.length < 2) throw new Error("The compressed dataset needs at least two valid candles.");
+  return unique;
+}
+
 function timeframeSeconds(value: string): number {
   const map: Record<string, number> = { "1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "4h": 14400, "1D": 86400, "1W": 604800 };
   return map[value] || 0;
@@ -175,7 +210,7 @@ export default function BacktestingWorkspace() {
   const [cursor, setCursor] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [status, setStatus] = useState("Import HistData Generic ASCII Tick CSV (Bid/Ask) or a supported OHLC CSV to begin.");
+  const [status, setStatus] = useState("Import a HistData tick CSV, YEMZY EDGE .jsonl.gz dataset, or supported OHLC CSV to begin.");
   const [busy, setBusy] = useState(false);
   const [side, setSide] = useState<"long" | "short">("long");
   const [stopDistance, setStopDistance] = useState("0.0020");
@@ -418,9 +453,9 @@ export default function BacktestingWorkspace() {
         <span className="backtest-local-badge">LOCAL DATA · PRIVATE</span>
       </div>
       <div className="backtest-data-panel">
-        <div className="backtest-panel-heading"><div><strong>Historical data library</strong><span>Choose a market and instrument, then import its genuine OHLC history. Imported candles stay in this browser on this device.</span></div><label className="backtest-import-button">{busy ? "Processing…" : "＋ Import candles"}<input type="file" accept=".csv,text/csv,.txt,text/plain" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (file) void importCsv(file); event.currentTarget.value = ""; }} /></label></div>
+        <div className="backtest-panel-heading"><div><strong>Historical data library</strong><span>Choose a market and instrument, then import its genuine OHLC history. Imported candles stay in this browser on this device.</span></div><label className="backtest-import-button">{busy ? "Processing…" : "＋ Import candles"}<input type="file" accept=".csv,text/csv,.txt,text/plain,.jsonl.gz,.gz" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (file) void importCsv(file); event.currentTarget.value = ""; }} /></label></div>
         <div className="backtest-instrument-row"><label>Market<select value={marketType} onChange={(event) => { const next = event.target.value; setMarketType(next); setSelectedSymbol(next === "Forex" ? "EUR/USD" : next === "Crypto" ? "BTC/USDT" : next === "Metals" ? "XAU/USD" : next === "Indices" ? "US100" : "AAPL"); }}><option>Forex</option><option>Crypto</option><option>Metals</option><option>Indices</option><option>Stocks</option></select></label><label>Instrument<select value={selectedSymbol} onChange={(event) => setSelectedSymbol(event.target.value)}>{(marketType === "Forex" ? ["EUR/USD","GBP/USD","USD/JPY","GBP/JPY","AUD/USD","USD/CAD","NZD/USD","EUR/GBP","EUR/JPY"] : marketType === "Crypto" ? ["BTC/USDT","ETH/USDT","BNB/USDT","SOL/USDT","XRP/USDT","ADA/USDT"] : marketType === "Metals" ? ["XAU/USD","XAG/USD"] : marketType === "Indices" ? ["US100","US500","US30","GER40","UK100"] : ["AAPL","MSFT","NVDA","TSLA","AMZN","GOOGL"]).map((symbol) => <option key={symbol} value={symbol}>{symbol}</option>)}</select></label><span className="backtest-instrument-note">Instrument labels organise your imported datasets; actual availability depends on the historical source.</span></div>
-        {datasets.length > 0 ? <div className="backtest-dataset-row"><label>Dataset<select value={selectedId} onChange={(event) => { const id = event.target.value; setSelectedId(id); const item = datasets.find((dataset) => dataset.id === id); setDateFrom(item ? new Date(item.firstTime * 1000).toISOString().slice(0, 10) : ""); setDateTo(item ? new Date(item.lastTime * 1000).toISOString().slice(0, 10) : ""); }}><option value="">Choose historical dataset</option>{datasets.map((item) => <option key={item.id} value={item.id}>{item.symbol} · {item.count.toLocaleString()} candles</option>)}</select></label><div className="backtest-coverage"><span>Available coverage</span><strong>{selectedDataset ? `${formatDate(selectedDataset.firstTime)} — ${formatDate(selectedDataset.lastTime)}` : "—"}</strong></div><label>From<input type="date" value={dateFrom} min={selectedDataset ? new Date(selectedDataset.firstTime * 1000).toISOString().slice(0, 10) : undefined} max={dateTo || undefined} onChange={(event) => setDateFrom(event.target.value)} /></label><label>To<input type="date" value={dateTo} min={dateFrom || undefined} max={selectedDataset ? new Date(selectedDataset.lastTime * 1000).toISOString().slice(0, 10) : undefined} onChange={(event) => setDateTo(event.target.value)} /></label></div> : <div className="backtest-empty-data"><strong>Your historical library is empty.</strong><p>Import HistData Generic ASCII Tick CSV (Bid/Ask) or a supported OHLC CSV. EDGE preserves missing periods and does not invent prices.</p></div>}
+        {datasets.length > 0 ? <div className="backtest-dataset-row"><label>Dataset<select value={selectedId} onChange={(event) => { const id = event.target.value; setSelectedId(id); const item = datasets.find((dataset) => dataset.id === id); setDateFrom(item ? new Date(item.firstTime * 1000).toISOString().slice(0, 10) : ""); setDateTo(item ? new Date(item.lastTime * 1000).toISOString().slice(0, 10) : ""); }}><option value="">Choose historical dataset</option>{datasets.map((item) => <option key={item.id} value={item.id}>{item.symbol} · {item.count.toLocaleString()} candles</option>)}</select></label><div className="backtest-coverage"><span>Available coverage</span><strong>{selectedDataset ? `${formatDate(selectedDataset.firstTime)} — ${formatDate(selectedDataset.lastTime)}` : "—"}</strong></div><label>From<input type="date" value={dateFrom} min={selectedDataset ? new Date(selectedDataset.firstTime * 1000).toISOString().slice(0, 10) : undefined} max={dateTo || undefined} onChange={(event) => setDateFrom(event.target.value)} /></label><label>To<input type="date" value={dateTo} min={dateFrom || undefined} max={selectedDataset ? new Date(selectedDataset.lastTime * 1000).toISOString().slice(0, 10) : undefined} onChange={(event) => setDateTo(event.target.value)} /></label></div> : <div className="backtest-empty-data"><strong>Your historical library is empty.</strong><p>Import HistData tick CSV, a YEMZY EDGE compressed Bid/Ask .jsonl.gz dataset, or supported OHLC CSV. EDGE preserves missing periods and does not invent prices.</p></div>}
       </div>
       <div className="backtest-chart-panel">
         <div className="backtest-chart-toolbar"><div><strong>{selectedDataset?.symbol || "Select an instrument"}</strong><span>{timeframe} · {current ? formatDate(current.time) : "No replay loaded"}</span></div><label>Timeframe<select value={timeframe} onChange={(event) => setTimeframe(event.target.value)}><option value="1m">1 minute</option><option value="5m">5 minutes</option><option value="15m">15 minutes</option><option value="30m">30 minutes</option><option value="1h">1 hour</option><option value="4h">4 hours</option><option value="1D">Daily</option><option value="1W">Weekly</option><option value="1M">Monthly</option><option value="1Y">Yearly</option></select></label></div>
