@@ -233,7 +233,6 @@ export default function BacktestingWorkspace() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [cursor, setCursor] = useState(0);
-  const [playing, setPlaying] = useState(false);
   const [status, setStatus] = useState("Import a HistData tick CSV, YEMZY EDGE .jsonl.gz dataset, or supported OHLC CSV to begin.");
   const [busy, setBusy] = useState(false);
   const [positionPreview, setPositionPreview] = useState<{ start: { time: number; price: number }; end: { time: number; price: number }; side: "long" | "short" } | null>(null);
@@ -262,7 +261,6 @@ export default function BacktestingWorkspace() {
     if (!selectedId) { setCandles([]); setCursor(0); return; }
     let cancelled = false;
     setBusy(true);
-    setPlaying(false);
     (async () => {
       const db = await openDatabase();
       const records = await new Promise<Candle[]>((resolve, reject) => {
@@ -336,17 +334,7 @@ export default function BacktestingWorkspace() {
     lastRenderedCursor.current = cursor;
   }, [candles, cursor]);
 
-  useEffect(() => {
-    if (!playing || candles.length === 0) return;
-    const delay = Math.max(35, 700 / speed);
-    const timer = window.setInterval(() => {
-      setCursor((index) => {
-        if (index >= candles.length - 1) { setPlaying(false); return index; }
-        return index + 1;
-      });
-    }, delay);
-    return () => window.clearInterval(timer);
-  }, [playing, speed, candles.length]);
+
 
   useEffect(() => {
     if (!candles.length || !trades.length) return;
@@ -386,7 +374,7 @@ export default function BacktestingWorkspace() {
   void chartRevision;
 
   async function importCsv(file: File) {
-    setBusy(true); setPlaying(false); setStatus("Reading and validating historical candles…");
+    setBusy(true); setStatus("Reading and validating historical candles…");
     try {
       const text = await readImportText(file);
       const edgeJsonlMatch = /\.jsonl\.gz$/i.test(file.name);
