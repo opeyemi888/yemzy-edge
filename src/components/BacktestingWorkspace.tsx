@@ -541,7 +541,7 @@ export default function BacktestingWorkspace() {
         <div className="backtest-chart-panel">
         <div className="backtest-chart-toolbar"><div><strong>{selectedSymbol}</strong><span>{timeframe} · {current ? formatDate(current.time) : "No replay loaded"}</span></div><button type="button" className="backtest-expand-chart" onClick={() => { const target = chartHost.current?.parentElement; if (target && !document.fullscreenElement) void target.requestFullscreen?.(); else if (document.fullscreenElement) void document.exitFullscreen?.(); }} aria-label="Expand chart">⛶</button></div>
         <div className={`backtest-chart-canvas ${drawingTool === "cursor" ? "drawing-cursor" : "drawing-active"}`} ref={chartHost} onPointerDown={(event) => {
-          if (drawingTool === "cursor") return;
+          if (drawingTool === "cursor" || (drawingTool !== "long-position" && drawingTool !== "short-position")) return;
           if (drawingTool === "long-position" || drawingTool === "short-position") {
             const start = pointAt(event.clientX, event.clientY);
             if (start) { positionDragRef.current = start; setPositionPreview({ start, end: start, side: drawingTool === "long-position" ? "long" : "short" }); event.currentTarget.setPointerCapture(event.pointerId); }
@@ -576,7 +576,31 @@ export default function BacktestingWorkspace() {
           if (end) addPositionFromDrag(start, end, drawingTool === "long-position" ? "long" : "short"); else setPositionPreview(null); setDrawingTool("cursor"); setChartPanel(null);
         }} onPointerCancel={() => { positionDragRef.current = null; setPositionPreview(null); }}>
           {!candles.length && <div className="backtest-chart-empty">{busy ? "Loading historical candles…" : selectedDataset ? "No candles in this date range." : "No local history for this pair yet. Import historical data to populate the chart."}</div>}
-          <svg className="backtest-drawing-layer" viewBox={`0 0 ${chartSize.width} ${chartSize.height}`} aria-label="Chart drawings">
+          <svg className="backtest-drawing-layer" viewBox={`0 0 ${chartSize.width} ${chartSize.height}`} aria-label="Chart drawings"
+            style={{ pointerEvents: drawingTool === "cursor" || drawingTool === "long-position" || drawingTool === "short-position" ? "none" : "auto", touchAction: "none" }}
+            onPointerDown={(event) => {
+              if (drawingTool === "cursor" || drawingTool === "long-position" || drawingTool === "short-position") return;
+              event.preventDefault();
+              event.stopPropagation();
+              const point = pointAt(event.clientX, event.clientY);
+              if (!point) return;
+              const makeDrawing = (kind: ChartDrawing["kind"], first: {time:number;price:number;nx:number;ny:number;normalizedOnly:boolean}, second: {time:number;price:number;nx:number;ny:number;normalizedOnly:boolean}): ChartDrawing => ({
+                id: `${Date.now()}-${Math.random().toString(36).slice(2,7)}`, kind,
+                time1: first.time, price1: first.price, time2: second.time, price2: second.price,
+                ...(first.normalizedOnly || second.normalizedOnly ? { nx1: first.nx, ny1: first.ny, nx2: second.nx, ny2: second.ny } : {}),
+                color: drawingColor, fill: drawingFill, lineWidth: drawingWidth,
+              });
+              if (drawingTool === "horizontal" || drawingTool === "vertical") {
+                const drawing = makeDrawing(drawingTool, point, point);
+                setDrawings((items) => [...items, drawing]);
+                setSelectedDrawingId(drawing.id); setDrawingTool("cursor"); setChartPanel(null);
+                return;
+              }
+              if (!pendingDrawing) { setPendingDrawing(point); return; }
+              const drawing = makeDrawing(drawingTool, pendingDrawing, point);
+              setDrawings((items) => [...items, drawing]);
+              setSelectedDrawingId(drawing.id); setPendingDrawing(null); setDrawingTool("cursor"); setChartPanel(null);
+            }}>
             {trades.map((trade) => {
               const priceToY = (seriesRef.current as typeof seriesRef.current & {priceToCoordinate?:(price:number)=>number|null})?.priceToCoordinate;
               if (!priceToY) return null;
