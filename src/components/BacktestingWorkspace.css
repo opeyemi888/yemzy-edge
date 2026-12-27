@@ -580,3 +580,34 @@
 @media(max-width:680px) and (orientation:landscape){
  .chart-tools-popover{max-height:54dvh;bottom:47px}
 }
+
+
+/* Compact icon-only controls; tool choices form a vertical list within each category. */
+.backtest-workspace-screen .backtest-chart-drawing-tools>button{
+  min-width:42px!important;width:auto!important;padding:4px 10px!important;
+}
+.backtest-workspace-screen .backtest-chart-drawing-tools>button:first-child{
+  min-width:58px!important;
+}
+.chart-tools-popover .backtest-tool-items{
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;
+  gap:5px!important;overflow-x:hidden!important;overflow-y:auto!important;
+  max-height:230px!important;padding:3px 2px 5px!important;
+}
+.chart-tools-popover .backtest-tool-item{
+  display:flex!important;flex:0 0 auto!important;width:100%!important;
+  align-items:center!important;justify-content:space-between!important;gap:8px!important;
+  padding:2px 0!important;border-bottom:1px solid rgba(148,163,184,.12)!important;
+}
+.chart-tools-popover .backtest-tool-item>button:first-child{
+  flex:1 1 auto!important;width:100%!important;min-height:38px!important;
+  justify-content:flex-start!important;text-align:left!important;padding:7px 12px!important;
+}
+.chart-tools-popover .backtest-tool-item .backtest-favourite-toggle{
+  flex:0 0 34px!important;width:34px!important;min-height:34px!important;
+}
+.chart-tools-popover .backtest-favourites-empty{padding:8px 4px;color:#91a1b7;font-size:10px}
+@media(max-width:680px){
+ .chart-tools-popover .backtest-tool-items{max-height:32dvh!important}
+ .chart-tools-popover .backtest-tool-item>button:first-child{min-height:36px!important}
+}
