@@ -232,7 +232,7 @@ export default function BacktestingWorkspace() {
   const [drawingFill, setDrawingFill] = useState("#f4c76b");
   const [drawingWidth, setDrawingWidth] = useState(2);
   const [selectedDrawingId, setSelectedDrawingId] = useState("");
-  const drawingDragRef = useRef<{ id: string; mode: "move" | "resize"; startX: number; startY: number; original: ChartDrawing; startPixels: {x1:number;y1:number;x2:number;y2:number} } | null>(null);
+  const drawingDragRef = useRef<{ id: string; mode: "move" | "resize-target" | "resize-stop"; startX: number; startY: number; original: ChartDrawing; startPixels: {x1:number;y1:number;x2:number;y2:number} } | null>(null);
   const [floatingToolbarPosition, setFloatingToolbarPosition] = useState<{left:number;top:number}|null>(null);
   const toolbarDragRef = useRef<{x:number;y:number;left:number;top:number}|null>(null);
   const [chartRevision, setChartRevision] = useState(0);
@@ -392,11 +392,27 @@ export default function BacktestingWorkspace() {
     drawingDragRef.current = { id:drawing.id, mode:"move", startX:event.clientX, startY:event.clientY, original:drawing, startPixels:pixels };
     event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
   }
+  function selectPositionHandle(event: ReactPointerEvent<SVGCircleElement>, drawing: ChartDrawing, handle: "target" | "stop") {
+    event.stopPropagation();
+    event.preventDefault();
+    setSelectedDrawingId(drawing.id);
+    setDrawingColor(drawing.color); setDrawingFill(drawing.fill); setDrawingWidth(drawing.lineWidth);
+    const pixels = drawingPixel(drawing);
+    if (!pixels) return;
+    drawingDragRef.current = { id: drawing.id, mode: handle === "target" ? "resize-target" : "resize-stop", startX: event.clientX, startY: event.clientY, original: drawing, startPixels: pixels };
+    event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
+  }
   function moveSelectedDrawing(event: ReactPointerEvent<SVGSVGElement>) {
     const drag=drawingDragRef.current; if(!drag) return;
     const rect=chartHost.current?.getBoundingClientRect(); if(!rect) return;
     const dx=(event.clientX-drag.startX)/rect.width, dy=(event.clientY-drag.startY)/rect.height;
     const p=drag.startPixels, w=chartSize.width, h=chartSize.height;
+    if (drag.mode === "resize-target" || drag.mode === "resize-stop") {
+      const originalLevel = drag.mode === "resize-target" ? (drag.original.nyTarget ?? p.y1 / h) : (drag.original.nyStop ?? p.y2 / h);
+      const nextLevel = Math.max(0, Math.min(1, originalLevel + dy));
+      setDrawings(items => items.map(item => item.id !== drag.id ? item : drag.mode === "resize-target" ? { ...item, nyTarget: nextLevel } : { ...item, nyStop: nextLevel }));
+      return;
+    }
     setDrawings(items=>items.map(item=>item.id!==drag.id?item:{
       ...item,
       nx1:Math.max(0,Math.min(1,p.x1/w+dx)), ny1:Math.max(0,Math.min(1,p.y1/h+dy)),
@@ -666,7 +682,7 @@ export default function BacktestingWorkspace() {
                   <text x={left+7} y={Math.max(12,profitTop+13)} fill="#49d6a9" fontSize="10">{long?"LONG":"SHORT"} · TAKE PROFIT</text>
                   <text x={left+7} y={Math.max(12,riskTop+13)} fill="#ff8794" fontSize="10">STOP LOSS</text>
                   <circle cx={right} cy={p.y1} r="4" fill="#e5eaf2" stroke="#111827"/>
-                  {selectedDrawingId===drawing.id&&<><circle cx={left} cy={targetY} r="5" fill="#22b58c" stroke="#fff"/><circle cx={left} cy={stopY} r="5" fill="#ef6475" stroke="#fff"/></>}
+                  {selectedDrawingId===drawing.id&&<><circle cx={left} cy={targetY} r="6" fill="#22b58c" stroke="#fff" strokeWidth="1.5" style={{cursor:"ns-resize",touchAction:"none"}} onPointerDown={(event)=>selectPositionHandle(event,drawing,"target")}/><circle cx={left} cy={stopY} r="6" fill="#ef6475" stroke="#fff" strokeWidth="1.5" style={{cursor:"ns-resize",touchAction:"none"}} onPointerDown={(event)=>selectPositionHandle(event,drawing,"stop")}/></>}
                 </g>;
               }
               if (drawing.kind === "horizontal") return <line key={drawing.id} x1={0} y1={p.y1} x2={chartSize.width} y2={p.y1} {...common} {...selectProps} />;
@@ -721,6 +737,7 @@ export default function BacktestingWorkspace() {
         </div>}
         {selectedDrawingId && selectedDrawing && <div className="backtest-tool-edit-controls backtest-floating-drawing-toolbar" role="toolbar" aria-label="Selected drawing settings" style={floatingToolbarPosition || { left: Math.max(8, Math.min(chartSize.width - 270, (selectedDrawingCoords?.x1 ?? 30) + 12)), top: Math.max(42, Math.min(chartSize.height + 42 - 54, 42 + (selectedDrawingCoords?.y1 ?? 30) + 12)) }}>
           <span className="drawing-edit-title" onPointerDown={startToolbarMove} onPointerMove={moveToolbar} onPointerUp={()=>{toolbarDragRef.current=null;}} style={{cursor:"grab",touchAction:"none"}} title="Drag to move toolbar">⠿ {selectedDrawing.kind}</span>
+          {(selectedDrawing.kind === "long-position" || selectedDrawing.kind === "short-position") && <span className="drawing-position-rr">RR 1:{(Math.abs((selectedDrawing.nyTarget ?? selectedDrawing.ny1 ?? 0.5) - (selectedDrawing.ny1 ?? 0.5)) / Math.max(0.0001, Math.abs((selectedDrawing.nyStop ?? selectedDrawing.ny2 ?? 0.5) - (selectedDrawing.ny1 ?? 0.5)))).toFixed(2)}</span>}
           <label>Line <input aria-label="Drawing line colour" type="color" value={drawingColor} onChange={(event)=>{setDrawingColor(event.target.value);setDrawings((items)=>items.map((item)=>item.id===selectedDrawingId?{...item,color:event.target.value}:item));}}/></label>
           {selectedDrawing.kind !== "horizontal" && selectedDrawing.kind !== "vertical" && selectedDrawing.kind !== "long-position" && selectedDrawing.kind !== "short-position" && <label>Fill <input aria-label="Drawing fill colour" type="color" value={drawingFill} onChange={(event)=>{setDrawingFill(event.target.value);setDrawings((items)=>items.map((item)=>item.id===selectedDrawingId?{...item,fill:event.target.value}:item));}}/></label>}
           <label>Width <select aria-label="Drawing line width" value={drawingWidth} onChange={(event)=>{setDrawingWidth(Number(event.target.value));setDrawings((items)=>items.map((item)=>item.id===selectedDrawingId?{...item,lineWidth:Number(event.target.value)}:item));}}><option value={1}>1px</option><option value={2}>2px</option><option value={3}>3px</option><option value={4}>4px</option></select></label>
