@@ -326,3 +326,9 @@
  .backtest-analysis-drawer:not([open]){max-height:28px}
  .backtest-workspace-screen .backtest-watchlist{width:190px}
 }
+
+
+.backtest-data-panel-overlay{position:fixed;z-index:10001;top:50%;left:50%;transform:translate(-50%,-50%);width:min(920px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;margin:0;border:1px solid #34445b;background:#111c2b;color:#e8eef7;box-shadow:0 24px 90px rgba(0,0,0,.7)}
+.backtest-data-panel-overlay .backtest-panel-heading strong{color:#f3f6fb}
+.backtest-data-panel-overlay .backtest-panel-heading span{color:#9aa9bc}
+.backtest-data-panel-overlay .backtest-dataset-row select,.backtest-data-panel-overlay .backtest-dataset-row input{background:#182334;color:#edf3fb;border-color:#344256}
