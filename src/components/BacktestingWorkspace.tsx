@@ -546,6 +546,10 @@ export default function BacktestingWorkspace() {
       </div>}
       {workspaceOpen && <div className="backtest-workspace-screen">
       <div className="backtest-workspace-topbar"><button type="button" onClick={()=>setWorkspaceOpen(false)}>← Markets</button><div><strong>{selectedSymbol}</strong><span>{selectedDataset?`${selectedDataset.count.toLocaleString()} local candles`:"No local historical data"}</span></div><button type="button" onClick={()=>setShowDataLibrary((value)=>!value)}>＋ Data</button><button type="button" onClick={()=>setShowWatchlist((value)=>!value)}>{showWatchlist?"Hide watchlist":"Show watchlist"}</button></div>
+      <div className="backtest-timeframe-bar" aria-label="Chart timeframe">
+        <span>TIMEFRAME</span>
+        {["1m","5m","15m","30m","1h","4h","1D","1W","1M"].map((item) => <button type="button" key={item} className={timeframe === item ? "active" : ""} aria-pressed={timeframe === item} onClick={() => setTimeframe(item)}>{item}</button>)}
+      </div>
       <div className="backtest-chart-layout">
         {showWatchlist && <aside className="backtest-watchlist">
           <div className="backtest-watchlist-heading"><strong>FOREX MARKETS</strong><span>{FX_PAIRS.length} currency pairs · local data only</span></div>
@@ -559,11 +563,8 @@ export default function BacktestingWorkspace() {
           })}</div>
           <div className="backtest-fx-footnote">Selectable symbols only — not live quotes. Import licensed history to populate a chart.</div>
         </aside>}
-        <div className="backtest-chart-tool-rail" aria-label="Drawing tools">
-          {([["cursor","↖","Cursor"],["trend","／","Trend"],["ray","↗","Ray"],["horizontal","―","Horizontal"],["vertical","│","Vertical"],["rectangle","▭","Rectangle"]] as const).map(([tool,glyph,label])=><button type="button" key={tool} title={label} aria-label={label} className={drawingTool===tool?"active":""} onClick={()=>{setDrawingTool(tool);setPendingDrawing(null);}}>{glyph}</button>)}
-        </div>
         <div className="backtest-chart-panel">
-        <div className="backtest-chart-toolbar"><div><strong>{selectedDataset?.symbol || selectedSymbol}</strong><span>{timeframe} · {current ? formatDate(current.time) : "No replay loaded"}</span></div><div className="backtest-chart-tools"><div className="backtest-timeframe-chips" aria-label="Chart timeframe">{["1m","5m","15m","1h","4h","1D"].map((item) => <button type="button" key={item} className={timeframe === item ? "active" : ""} aria-pressed={timeframe === item} onClick={() => setTimeframe(item)}>{item}</button>)}</div><label>Timeframe<select value={timeframe} onChange={(event) => setTimeframe(event.target.value)}><option value="1m">1 minute</option><option value="5m">5 minutes</option><option value="15m">15 minutes</option><option value="30m">30 minutes</option><option value="1h">1 hour</option><option value="4h">4 hours</option><option value="1D">Daily</option><option value="1W">Weekly</option><option value="1M">Monthly</option><option value="1Y">Yearly</option></select></label><button type="button" className="backtest-expand-chart" onClick={() => { const target = chartHost.current?.parentElement; if (target && !document.fullscreenElement) void target.requestFullscreen?.(); else if (document.fullscreenElement) void document.exitFullscreen?.(); }} aria-label="Expand chart">⛶</button></div></div>
+        <div className="backtest-chart-toolbar"><div><strong>{selectedDataset?.symbol || selectedSymbol}</strong><span>{timeframe} · {current ? formatDate(current.time) : "No replay loaded"}</span></div><button type="button" className="backtest-expand-chart" onClick={() => { const target = chartHost.current?.parentElement; if (target && !document.fullscreenElement) void target.requestFullscreen?.(); else if (document.fullscreenElement) void document.exitFullscreen?.(); }} aria-label="Expand chart">⛶</button></div>
         <div className={`backtest-chart-canvas ${drawingTool === "cursor" ? "drawing-cursor" : "drawing-active"}`} ref={chartHost} onClick={(event) => {
           if (drawingTool === "cursor" || !chartHost.current || !chartRef.current || !seriesRef.current) return;
           const rect = chartHost.current.getBoundingClientRect();
@@ -623,11 +624,15 @@ export default function BacktestingWorkspace() {
         </div>
       </div>
 
+      <details className="backtest-analysis-drawer">
+        <summary>Simulated trading · Replay statistics · Trade history</summary>
       <div className="backtest-lower-grid">
         <div className="backtest-trade-panel"><div className="backtest-panel-heading"><div><strong>Simulated trade</strong><span>Buy entries use Ask and exits use Bid; sell entries use Bid and exits use Ask when Bid/Ask history is available.</span></div></div><div className="backtest-order-form"><div className="backtest-side-switch"><button type="button" className={side === "long" ? "active" : ""} onClick={() => setSide("long")}>Buy / Long</button><button type="button" className={side === "short" ? "active" : ""} onClick={() => setSide("short")}>Sell / Short</button></div><label>Stop-loss distance<input inputMode="decimal" value={stopDistance} onChange={(event) => setStopDistance(event.target.value)} /></label><label>Take-profit distance<input inputMode="decimal" value={targetDistance} onChange={(event) => setTargetDistance(event.target.value)} /></label><button type="button" className="backtest-open-trade" disabled={!current} onClick={addTrade}>Place simulated trade</button></div></div>
         <div className="backtest-stats-panel"><div className="backtest-panel-heading"><div><strong>Replay statistics</strong><span>Only completed simulated trades are counted.</span></div></div><div className="backtest-stat-grid"><div><span>Closed trades</span><strong>{completedTrades.length}</strong></div><div><span>Win rate</span><strong>{completedTrades.length ? `${Math.round((wins / completedTrades.length) * 100)}%` : "—"}</strong></div><div><span>Net R</span><strong>{completedTrades.length ? netR.toFixed(2) : "—"}</strong></div></div><label className="backtest-session-name">Session name<input value={sessionName} onChange={(event) => setSessionName(event.target.value)} /></label><button type="button" className="backtest-save-session" disabled={!selectedId} onClick={saveSession}>Save replay session</button>{savedMessage && <small className="backtest-saved-message">{savedMessage}</small>}</div>
       </div>
       <div className="backtest-trade-log"><div className="backtest-panel-heading"><div><strong>Trade log</strong><span>Unrealised trades remain open until a future visible candle reaches SL or TP.</span></div></div>{trades.length ? <div className="backtest-trade-table"><div className="backtest-trade-table-head"><span>Side</span><span>Entry</span><span>Stop</span><span>Target</span><span>Result</span></div>{trades.map((trade) => <div className="backtest-trade-table-row" key={trade.id}><span>{trade.side.toUpperCase()}</span><span>{trade.entry.toFixed(5)}</span><span>{trade.stop.toFixed(5)}</span><span>{trade.target.toFixed(5)}</span><span>{trade.exit === undefined ? "OPEN" : `${trade.result?.toUpperCase()} · ${(trade.pnl || 0).toFixed(2)}R`}</span></div>)}</div> : <p className="backtest-no-trades">No simulated trades yet. Advance the replay and place your first practice trade.</p>}</div>
+        </div>
+      </details>
       <p className="backtest-status" role="status">{status}</p>
       <p className="backtest-disclaimer">Educational simulation only. Bid/Ask execution is used when tick quotes are available; imported data quality, gaps, broker differences and slippage affect results. When one candle touches both stop and target, EDGE assumes the stop was hit first. No live orders are sent.</p>
       </div>}
