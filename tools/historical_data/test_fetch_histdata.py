@@ -26,7 +26,7 @@ class HistDataFetchAdapterTests(unittest.TestCase):
                 SimpleNamespace(datetime=datetime(2000, 5, 30, 0, 0, 0, 123000), bid=1.1, ask=1.1005),
             ]
             self.assertEqual(write_ticks_csv(rows, path), 1)
-            self.assertEqual(path.read_text(), "20000530 000000123,1.1,1.1005,0\\n")
+            self.assertEqual(path.read_text(), "20000530 000000123,1.1,1.1005,0\n")
 
     def test_completed_month_requires_matching_manifest_and_data_file(self):
         with tempfile.TemporaryDirectory() as tmp:
