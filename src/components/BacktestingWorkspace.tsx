@@ -688,7 +688,7 @@ export default function BacktestingWorkspace() {
                 {entryY !== null && <line x1={entryX} y1={entryY} x2={chartSize.width} y2={entryY} stroke="#d7dfeb" strokeWidth="1" strokeDasharray="4 3" />}
                 {stopY !== null && <line x1={entryX} y1={stopY} x2={chartSize.width} y2={stopY} stroke="#ef6475" strokeWidth="1.5" />}
                 {targetY !== null && <line x1={entryX} y1={targetY} x2={chartSize.width} y2={targetY} stroke="#22b58c" strokeWidth="1.5" />}
-                <text x={Math.min(chartSize.width-140,entryX+8)} y={entryY===null?12:entryY-6} fill="#e8eef7" fontSize="10">{trade.side.toUpperCase()} · {trade.exit===undefined?"OPEN":(trade.result||"").toUpperCase()} · RR 1:{rr.toFixed(2)}</text>
+                {entryY !== null && <g pointerEvents="none"><rect x={Math.max(entryX+8, Math.min(chartSize.width-92, (entryX+chartSize.width)/2-42))} y={entryY-10} width="84" height="20" rx="5" fill="#101a29" stroke="#64748b" strokeOpacity=".7"/><text x={Math.max(entryX+8, Math.min(chartSize.width-92, (entryX+chartSize.width)/2-42))+42} y={entryY+3.5} fill="#f1f5f9" fontSize="10" fontWeight="600" textAnchor="middle">RR 1:{rr.toFixed(2)}</text></g>}
                 {selected && stopY !== null && <circle cx={Math.min(chartSize.width-18,Math.max(entryX+10,chartSize.width-28))} cy={stopY} r="7" fill="#ef6475" stroke="#fff" strokeWidth="1.5" style={{cursor:"ns-resize",touchAction:"none"}} onPointerDown={(event)=>startTradeLevelDrag(event,trade,"stop")}/>}
                 {selected && targetY !== null && <circle cx={Math.min(chartSize.width-18,Math.max(entryX+10,chartSize.width-28))} cy={targetY} r="7" fill="#22b58c" stroke="#fff" strokeWidth="1.5" style={{cursor:"ns-resize",touchAction:"none"}} onPointerDown={(event)=>startTradeLevelDrag(event,trade,"target")}/>}
               </g>;
@@ -709,8 +709,7 @@ export default function BacktestingWorkspace() {
                   <rect x={left} y={profitTop} width={right-left} height={profitHeight} fill="#22b58c" fillOpacity=".18" stroke="#22b58c" strokeOpacity=".8"/>
                   <rect x={left} y={riskTop} width={right-left} height={riskHeight} fill="#ef6475" fillOpacity=".18" stroke="#ef6475" strokeOpacity=".8"/>
                   <line x1={left} y1={p.y1} x2={right} y2={p.y1} stroke="#e5eaf2" strokeWidth="1.5" strokeDasharray="4 2"/>
-                  <text x={left+7} y={Math.max(12,profitTop+13)} fill="#49d6a9" fontSize="10">{long?"LONG":"SHORT"} · TAKE PROFIT</text>
-                  <text x={left+7} y={Math.max(12,riskTop+13)} fill="#ff8794" fontSize="10">STOP LOSS</text>
+                  {(() => { const risk=Math.abs((drawing.nyStop??p.y2/chartSize.height)-p.y1/chartSize.height); const reward=Math.abs((drawing.nyTarget??p.y1/chartSize.height)-p.y1/chartSize.height); const rr=risk>0?reward/risk:0; const badgeX=Math.max(left+8,Math.min(right-82,(left+right)/2-41)); return <g pointerEvents="none"><rect x={badgeX} y={p.y1-10} width="82" height="20" rx="5" fill="#101a29" stroke="#64748b" strokeOpacity=".7"/><text x={badgeX+41} y={p.y1+3.5} fill="#f1f5f9" fontSize="10" fontWeight="600" textAnchor="middle">RR 1:{rr.toFixed(2)}</text></g>; })()}
                   <circle cx={right} cy={p.y1} r="4" fill="#e5eaf2" stroke="#111827"/>
                   {selectedDrawingId===drawing.id&&<><circle cx={left} cy={targetY} r="6" fill="#22b58c" stroke="#fff" strokeWidth="1.5" style={{cursor:"ns-resize",touchAction:"none"}} onPointerDown={(event)=>selectPositionHandle(event,drawing,"target")}/><circle cx={left} cy={stopY} r="6" fill="#ef6475" stroke="#fff" strokeWidth="1.5" style={{cursor:"ns-resize",touchAction:"none"}} onPointerDown={(event)=>selectPositionHandle(event,drawing,"stop")}/></>}
                 </g>;
