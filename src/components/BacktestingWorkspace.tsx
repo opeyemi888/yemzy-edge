@@ -244,6 +244,8 @@ export default function BacktestingWorkspace() {
   const [cursor, setCursor] = useState(0);
   const [status, setStatus] = useState("Import a HistData tick CSV, YEMZY EDGE .jsonl.gz dataset, or supported OHLC CSV to begin.");
   const [busy, setBusy] = useState(false);
+  const [replayPlaying, setReplayPlaying] = useState(false);
+  const [replaySpeed, setReplaySpeed] = useState(1);
   const [positionPreview, setPositionPreview] = useState<{ start: { time: number; price: number }; end: { time: number; price: number }; side: "long" | "short" } | null>(null);
   const [trades, setTrades] = useState<SimTrade[]>([]);
   const selectedDataset = datasets.find((item) => item.id === selectedId);
@@ -294,6 +296,18 @@ export default function BacktestingWorkspace() {
     })().catch((error) => { if (!cancelled) { setBusy(false); setStatus(error instanceof Error ? error.message : "Could not load this dataset."); } });
     return () => { cancelled = true; };
   }, [selectedId, datasets, timeframe, dateFrom, dateTo]);
+
+  useEffect(() => {
+    if (!replayPlaying) return;
+    if (!candles.length || cursor >= candles.length - 1) { setReplayPlaying(false); return; }
+    const timer = window.setInterval(() => {
+      setCursor((value) => {
+        if (value >= candles.length - 1) { setReplayPlaying(false); return value; }
+        return value + 1;
+      });
+    }, Math.max(40, Math.round(1000 / replaySpeed)));
+    return () => window.clearInterval(timer);
+  }, [replayPlaying, replaySpeed, candles.length, cursor]);
 
   useEffect(() => {
     if (!chartHost.current) return;
@@ -757,7 +771,13 @@ export default function BacktestingWorkspace() {
         <div className="backtest-chart-drawing-tools" aria-label="Chart controls">
           <button type="button" className={chartPanel==="timeframe"?"active":""} aria-expanded={chartPanel==="timeframe"} onClick={()=>setChartPanel((value)=>value==="timeframe"?null:"timeframe")}><span className="chart-control-icon">◷</span><strong>{timeframe.toUpperCase()}</strong></button>
           <button type="button" className={chartPanel==="tools"?"active":""} aria-label={drawingTool === "cursor" ? "Drawing tools" : `Active tool: ${drawingTool}`} aria-expanded={chartPanel==="tools"} onClick={()=>setChartPanel((value)=>value==="tools"?null:"tools")}><span className="chart-control-icon">{drawingTool==="cursor"?"✎":drawingTool==="rectangle"?"▭":drawingTool==="circle"?"◯":drawingTool==="triangle"?"△":drawingTool==="horizontal"?"━":drawingTool==="vertical"?"┃":drawingTool==="ray"?"↗":drawingTool==="trend"?"／":drawingTool==="long-position"?"↗":"↘"}</span></button>
-          <button type="button" className="chart-replay-soon" disabled title="Bar Replay controls are coming in a later update"><span className="chart-control-icon">▷</span></button>
+          <button type="button" className="chart-replay-soon" disabled={!candles.length || busy} title={!candles.length ? "Load a genuine historical dataset before replay" : replayPlaying ? "Pause candle replay" : "Play candle replay"} onClick={() => {
+            if (!candles.length || busy) return;
+            if (cursor >= candles.length - 1) setCursor(0);
+            setReplayPlaying((value) => !value);
+          }}><span className="chart-control-icon">{replayPlaying ? "Ⅱ" : "▷"}</span></button>
+          <button type="button" className="chart-replay-step" disabled={!candles.length || busy || cursor >= candles.length - 1} title="Step forward one candle" onClick={() => { setReplayPlaying(false); setCursor((value) => Math.min(candles.length - 1, value + 1)); }}>＋1</button>
+          <button type="button" className="chart-replay-speed" disabled={!candles.length || busy} title="Change replay speed" onClick={() => setReplaySpeed((value) => value === 1 ? 2 : value === 2 ? 4 : value === 4 ? 8 : 1)}>{replaySpeed}×</button>
         </div>
         {chartPanel&&<div className="chart-tools-popover" role="dialog" aria-label={chartPanel==="timeframe"?"Select timeframe":"Drawing tools"}>
           {chartPanel==="timeframe"?<><div className="chart-popover-heading"><strong>Timeframe</strong><span>Choose chart interval</span></div><div className="chart-timeframe-options">{["1m","5m","15m","30m","1h","4h","1D","1W","1M"].map((item)=><button type="button" key={item} className={timeframe===item?"active":""} onClick={()=>{setTimeframe(item);try{localStorage.setItem("yemzy-edge-chart-timeframe-v1",item);}catch{/* Ignore unavailable storage. */}setChartPanel(null);}}>{item.toUpperCase()}</button>)}</div></>:<>
