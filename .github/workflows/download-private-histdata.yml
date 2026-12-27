@@ -23,6 +23,8 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: edge/auth-foundation
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -35,13 +37,13 @@ jobs:
             --symbols EURUSD,EURCHF,EURGBP,EURJPY,EURAUD,USDCAD,USDCHF,USDJPY,USDMXN,GBPCHF,GBPJPY,GBPUSD,AUDJPY,AUDUSD,CHFJPY,NZDJPY,NZDUSD,XAUUSD,EURCAD,AUDCAD,CADJPY,EURNZD,GRXEUR,NZDCAD,SGDJPY,USDHKD,USDNOK,USDTRY,XAUAUD,AUDCHF,AUXAUD,EURHUF,EURPLN,FRXEUR,HKXHKD,NZDCHF,SPXUSD,USDHUF,USDPLN,USDZAR,XAUCHF,ZARJPY,BCOUSD,ETXEUR,CADCHF,EURDKK,EURNOK,EURTRY,GBPCAD,NSXUSD,UKXGBP,USDDKK,USDSGD,XAGUSD,XAUGBP,EURCZK,EURSEK,GBPAUD,GBPNZD,JPXJPY,UDXUSD,USDCZK,USDSEK,WTIUSD,XAUEUR,AUDNZD \
             --start-date "${{ inputs.start_date }}" \
             --end-date "${{ inputs.end_date }}" \
-            --output ../../private-histdata-output \
+            --output ./private-histdata-output \
             --acknowledge-personal-private-use
       - name: Upload downloaded candles and coverage report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: yemzy-edge-private-historical-data
-          path: private-histdata-output/
+          path: tools/historical_data/private-histdata-output/
           if-no-files-found: warn
           retention-days: 14
