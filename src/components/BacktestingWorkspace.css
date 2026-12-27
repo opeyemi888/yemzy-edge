@@ -84,3 +84,28 @@
 .backtest-instrument-row select{width:100%;min-height:42px;padding:0 11px;border:1px solid rgba(148,163,184,.24);border-radius:8px;background:#182334;color:#f3f6fb;font:inherit}
 .backtest-instrument-note{color:#8d9aab;font-size:11px;line-height:1.5;padding-bottom:9px}
 @media(max-width:680px){.backtest-instrument-row{grid-template-columns:1fr 1fr}.backtest-instrument-note{grid-column:1/-1;padding-bottom:0}}
+
+
+/* TradingView-inspired chart workspace */
+.backtest-chart-layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:12px;align-items:stretch;margin-bottom:14px}
+.backtest-watchlist{min-width:0;padding:12px 9px;border:1px solid #263447;border-radius:12px;background:#111c2b;color:#dbe4ef}
+.backtest-watchlist-heading{display:flex;flex-direction:column;gap:5px;padding:3px 7px 12px;border-bottom:1px solid rgba(148,163,184,.15)}
+.backtest-watchlist-heading strong{font-size:9px;letter-spacing:.13em;color:#8f9db0}
+.backtest-watchlist-heading span{font-size:9px;color:#718096}
+.backtest-watchlist-item{width:100%;display:flex;align-items:center;justify-content:space-between;gap:7px;padding:11px 8px;margin-top:5px;border:1px solid transparent;border-radius:7px;background:transparent;color:#b9c6d7;text-align:left;cursor:pointer}
+.backtest-watchlist-item strong{font-size:10px;letter-spacing:.02em}
+.backtest-watchlist-item span{font-size:8px;color:#8291a5;white-space:nowrap}
+.backtest-watchlist-item.active{border-color:rgba(99,102,241,.35);background:rgba(99,102,241,.13);color:#fff}
+.backtest-watchlist-item.active span{color:#b5b8ff}
+.backtest-watchlist>p{padding:7px;color:#8492a6;font-size:9px;line-height:1.6}
+.backtest-chart-layout .backtest-chart-panel{min-width:0;margin:0}
+.backtest-chart-tools{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
+.backtest-timeframe-chips{display:flex;align-items:center;gap:3px}
+.backtest-timeframe-chips button{min-height:28px;padding:0 8px;border:1px solid transparent;border-radius:5px;background:transparent;color:#9ca9ba;font-size:9px;font-weight:700;cursor:pointer}
+.backtest-timeframe-chips button.active{border-color:rgba(129,140,248,.3);background:rgba(99,102,241,.18);color:#c7c8ff}
+.backtest-expand-chart{width:31px;height:31px;border:1px solid #374151;border-radius:6px;background:#1f2937;color:#dbe4ef;font-size:17px;cursor:pointer}
+.backtest-chart-panel:fullscreen{width:100vw;height:100vh;margin:0;border:0;border-radius:0;display:flex;flex-direction:column}
+.backtest-chart-panel:fullscreen .backtest-chart-canvas{height:auto;min-height:0;flex:1}
+@media(max-width:900px){.backtest-chart-layout{grid-template-columns:145px minmax(0,1fr)}.backtest-timeframe-chips button{padding:0 5px}}
+@media(max-width:680px){.backtest-chart-layout{grid-template-columns:1fr;gap:8px}.backtest-watchlist{display:flex;align-items:center;gap:5px;overflow-x:auto;padding:8px}.backtest-watchlist-heading{flex:none;padding:0 8px;border:0}.backtest-watchlist-item{width:auto;flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin:0;padding:8px 10px}.backtest-chart-tools{gap:5px}.backtest-timeframe-chips{overflow-x:auto}.backtest-timeframe-chips button{padding:0 5px;font-size:8px}.backtest-chart-toolbar select{max-width:92px}.backtest-chart-canvas{height:clamp(300px,52vh,480px)}}
+@media(max-width:680px) and (orientation:landscape){.backtest-heading{display:none}.backtest-data-panel{padding:8px;margin-bottom:8px}.backtest-data-panel>.backtest-panel-heading,.backtest-instrument-note{display:none}.backtest-chart-layout{grid-template-columns:112px minmax(0,1fr)}.backtest-watchlist{display:block;overflow-y:auto;overflow-x:hidden;max-height:calc(100vh - 90px)}.backtest-watchlist-heading{padding-bottom:7px}.backtest-watchlist-item{width:100%;align-items:flex-start;margin-top:3px}.backtest-chart-canvas{height:calc(100vh - 190px);min-height:220px}.backtest-replay-controls{padding:7px}.backtest-progress{padding-bottom:7px}}
