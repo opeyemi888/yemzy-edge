@@ -598,60 +598,34 @@ export default function BacktestingWorkspace() {
           {!candles.length && <div className="backtest-chart-empty">{busy ? "Loading historical candles…" : selectedDataset ? "No candles in this date range." : "No local history for this pair yet. Import historical data to populate the chart."}</div>}
           <svg className="backtest-drawing-layer" viewBox={`0 0 ${chartSize.width} ${chartSize.height}`} aria-label="Chart drawings"
             style={{ pointerEvents: "auto", touchAction: "none" }}
-            onPointerMove={(event) => { if(drawingTool==="cursor"){moveSelectedDrawing(event);return;} 
-              const point = pointAt(event.clientX, event.clientY);
-              if (drawingTool === "cursor") return;
-              event.preventDefault(); event.stopPropagation();
-              const point = pointAt(event.clientX, event.clientY);
-              if (!point) return;
-              if (event.pointerType === "touch" && !touchPlacementRef.current) {
-                touchPlacementRef.current = point;
-                setPlacementCursor({ x: point.nx * chartSize.width, y: point.ny * chartSize.height });
-                return;
-              }
-              const startPoint = event.pointerType === "touch" ? touchPlacementRef.current || point : point;
-              touchPlacementRef.current = null; setPlacementCursor(null);
-              event.currentTarget.setPointerCapture(event.pointerId);
-              if (drawingTool === "long-position" || drawingTool === "short-position") {
-                positionDragRef.current = startPoint;
-                setPositionPreview({ start: startPoint, end: point, side: drawingTool === "long-position" ? "long" : "short" });
-              } else { setDragStart(startPoint); setDrawingPreviewPoint(point); }
+            onPointerDown={(event) => {
+              if(drawingTool==="cursor") return;
+              event.preventDefault();event.stopPropagation();
+              const point=pointAt(event.clientX,event.clientY);if(!point)return;
+              if(event.pointerType==="touch"&&!touchPlacementRef.current){touchPlacementRef.current=point;setPlacementCursor({x:point.nx*chartSize.width,y:point.ny*chartSize.height});return;}
+              const startPoint=event.pointerType==="touch"?(touchPlacementRef.current||point):point;
+              touchPlacementRef.current=null;setPlacementCursor(null);event.currentTarget.setPointerCapture(event.pointerId);
+              if(drawingTool==="long-position"||drawingTool==="short-position"){positionDragRef.current=startPoint;setPositionPreview({start:startPoint,end:point,side:drawingTool==="long-position"?"long":"short"});}
+              else{setDragStart(startPoint);setDrawingPreviewPoint(point);}
             }}
             onPointerMove={(event) => {
               if(drawingTool==="cursor"){moveSelectedDrawing(event);return;}
-              const point = pointAt(event.clientX, event.clientY);
-              if (point && event.pointerType === "touch" && !positionDragRef.current && !dragStart && touchPlacementRef.current) setPlacementCursor({ x: point.nx * chartSize.width, y: point.ny * chartSize.height });
-              if (point && positionDragRef.current) setPositionPreview({ start: positionDragRef.current, end: point, side: drawingTool === "long-position" ? "long" : "short" });
-              if (point && dragStart) setDrawingPreviewPoint(point);
+              const point=pointAt(event.clientX,event.clientY);if(!point)return;
+              if(event.pointerType==="touch"&&!positionDragRef.current&&!dragStart&&touchPlacementRef.current)setPlacementCursor({x:point.nx*chartSize.width,y:point.ny*chartSize.height});
+              if(positionDragRef.current)setPositionPreview({start:positionDragRef.current,end:point,side:drawingTool==="long-position"?"long":"short"});
+              if(dragStart)setDrawingPreviewPoint(point);
             }}
             onPointerUp={(event) => {
-              if(drawingTool==="cursor" && drawingDragRef.current){finishDrawingMove();return;}
-              event.preventDefault(); event.stopPropagation();
-              const end = pointAt(event.clientX, event.clientY) || drawingPreviewPoint;
-              if (positionDragRef.current) {
-                const startPoint = positionDragRef.current; positionDragRef.current = null;
-                if (end) addPositionFromDrag(startPoint, end, drawingTool === "long-position" ? "long" : "short");
-                setDrawingTool("cursor"); setChartPanel(null); touchPlacementRef.current = null; setPlacementCursor(null); return;
-              }
-              if (!dragStart || drawingTool === "cursor") return;
-              const start = dragStart;
-              setDragStart(null); setDrawingPreviewPoint(null);
-              if (!end) return;
-              const drawing: ChartDrawing = {
-                id: `${Date.now()}-${Math.random().toString(36).slice(2,7)}`, kind: drawingTool as ChartDrawing["kind"],
-                time1: start.time, price1: start.price, time2: end.time, price2: end.price,
-                ...(start.normalizedOnly || end.normalizedOnly ? { nx1: start.nx, ny1: start.ny, nx2: end.nx, ny2: end.ny } : {}),
-                color: drawingColor, fill: drawingFill, lineWidth: drawingWidth,
-              };
-              setDrawings((items) => [...items, drawing]);
-              setSelectedDrawingId(drawing.id);
-              setDrawingTool("cursor");
-              setChartPanel(null);
+              if(drawingTool==="cursor"&&drawingDragRef.current){finishDrawingMove();return;}
+              event.preventDefault();event.stopPropagation();
+              const end=pointAt(event.clientX,event.clientY)||drawingPreviewPoint;
+              if(positionDragRef.current){const startPoint=positionDragRef.current;positionDragRef.current=null;if(end)addPositionFromDrag(startPoint,end,drawingTool==="long-position"?"long":"short");setDrawingTool("cursor");setChartPanel(null);touchPlacementRef.current=null;setPlacementCursor(null);return;}
+              if(!dragStart||drawingTool==="cursor")return;
+              const start=dragStart;setDragStart(null);setDrawingPreviewPoint(null);if(!end)return;
+              const drawing:ChartDrawing={id:`${Date.now()}-${Math.random().toString(36).slice(2,7)}`,kind:drawingTool as ChartDrawing["kind"],time1:start.time,price1:start.price,time2:end.time,price2:end.price,...(start.normalizedOnly||end.normalizedOnly?{nx1:start.nx,ny1:start.ny,nx2:end.nx,ny2:end.ny}:{}),color:drawingColor,fill:drawingFill,lineWidth:drawingWidth};
+              setDrawings(items=>[...items,drawing]);setSelectedDrawingId(drawing.id);setFloatingToolbarPosition(null);setDrawingTool("cursor");setChartPanel(null);
             }}
-            onPointerCancel={() => {
-              finishDrawingMove();
-              positionDragRef.current = null; setPositionPreview(null); setDragStart(null); setDrawingPreviewPoint(null); touchPlacementRef.current = null; setPlacementCursor(null); setDrawingTool("cursor"); setChartPanel(null);
-            }}>
+            onPointerCancel={() => {finishDrawingMove();positionDragRef.current=null;setPositionPreview(null);setDragStart(null);setDrawingPreviewPoint(null);touchPlacementRef.current=null;setPlacementCursor(null);setDrawingTool("cursor");setChartPanel(null);}}>
             {placementCursor && drawingTool !== "cursor" && <g pointerEvents="none" className="edge-placement-crosshair">
               <line x1={placementCursor.x-8} y1={placementCursor.y} x2={placementCursor.x+8} y2={placementCursor.y} stroke="#f4c76b" strokeWidth="1.2"/>
               <line x1={placementCursor.x} y1={placementCursor.y-8} x2={placementCursor.x} y2={placementCursor.y+8} stroke="#f4c76b" strokeWidth="1.2"/>
