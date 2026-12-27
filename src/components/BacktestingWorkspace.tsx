@@ -702,7 +702,6 @@ export default function BacktestingWorkspace() {
                 const targetY=(drawing.nyTarget??p.y1/chartSize.height)*chartSize.height;
                 const stopY=(drawing.nyStop??p.y2/chartSize.height)*chartSize.height;
                 const left=Math.min(p.x1,p.x2),right=Math.max(left+36,p.x2);
-                const long=drawing.kind==="long-position";
                 const profitTop=Math.min(targetY,p.y1),profitHeight=Math.max(1,Math.abs(p.y1-targetY));
                 const riskTop=Math.min(p.y1,stopY),riskHeight=Math.max(1,Math.abs(stopY-p.y1));
                 return <g key={drawing.id} {...selectProps}>
