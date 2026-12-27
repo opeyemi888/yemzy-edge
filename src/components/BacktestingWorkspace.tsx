@@ -558,24 +558,6 @@ export default function BacktestingWorkspace() {
             if (start) { positionDragRef.current = start; setPositionPreview({ start, end: start, side: drawingTool === "long-position" ? "long" : "short" }); event.currentTarget.setPointerCapture(event.pointerId); }
             return;
           }
-          const point = pointAt(event.clientX, event.clientY);
-          if (!point) return;
-          const makeDrawing = (kind: ChartDrawing["kind"], first: {time:number;price:number;nx:number;ny:number;normalizedOnly:boolean}, second: {time:number;price:number;nx:number;ny:number;normalizedOnly:boolean}): ChartDrawing => ({
-            id: `${Date.now()}-${Math.random().toString(36).slice(2,7)}`, kind,
-            time1: first.time, price1: first.price, time2: second.time, price2: second.price,
-            ...(first.normalizedOnly || second.normalizedOnly ? { nx1: first.nx, ny1: first.ny, nx2: second.nx, ny2: second.ny } : {}),
-            color: drawingColor, fill: drawingFill, lineWidth: drawingWidth,
-          });
-          if (drawingTool === "horizontal" || drawingTool === "vertical") {
-            const drawing = drawingTool === "horizontal"
-              ? makeDrawing("horizontal", point, point)
-              : makeDrawing("vertical", point, point);
-            setDrawings((items) => [...items, drawing]); setSelectedDrawingId(drawing.id); setDrawingTool("cursor"); setChartPanel(null); return;
-          }
-          if (!pendingDrawing) { setPendingDrawing(point); return; }
-          const drawing = makeDrawing(drawingTool, pendingDrawing, point);
-          setDrawings((items) => [...items, drawing]);
-          setSelectedDrawingId(drawing.id); setPendingDrawing(null); setDrawingTool("cursor"); setChartPanel(null);
         }} onPointerMove={(event) => {
           if (!positionDragRef.current || (drawingTool !== "long-position" && drawingTool !== "short-position")) return;
           const end = pointAt(event.clientX, event.clientY);
