@@ -343,7 +343,33 @@ export default function BacktestingWorkspace() {
   async function importCsv(file: File) {
     setBusy(true); setPlaying(false); setStatus("Reading and validating historical candles…");
     try {
-      const text = await file.text();
+      const text = await readImportText(file);
+      const edgeJsonlMatch = /\.jsonl\.gz$/i.test(file.name);
+      if (edgeJsonlMatch) {
+        const data = parseEdgeJsonl(text);
+        const inferred = file.name.match(/^([A-Z0-9]+)_1m_bid-ask\.jsonl\.gz$/i)?.[1] || selectedSymbol.replace("/", "");
+        const symbol = inferred.length === 6 ? `${inferred.slice(0, 3)}/${inferred.slice(3)}` : inferred;
+        const id = `${inferred}-${Date.now()}`;
+        const metadata: Dataset = { id, symbol, source: "YEMZY EDGE compressed Bid/Ask JSONL · historical ingestion manifest required", licenseStatus: "LOCAL_FILE_ONLY", count: data.length, firstTime: data[0].time, lastTime: data[data.length - 1].time, importedAt: Date.now() };
+        const db = await openDatabase();
+        await new Promise<void>((resolve, reject) => {
+          const transaction = db.transaction(["datasets", "candles"], "readwrite");
+          transaction.objectStore("datasets").put(metadata);
+          const store = transaction.objectStore("candles");
+          for (const candle of data) store.put({ ...candle, id: `${id}:${String(candle.time).padStart(12, "0")}`, datasetId: id });
+          transaction.oncomplete = () => resolve();
+          transaction.onerror = () => reject(transaction.error || new Error("Could not save compressed historical candles."));
+          transaction.onabort = () => reject(transaction.error || new Error("Compressed dataset import was interrupted."));
+        });
+        db.close();
+        await refreshDatasets();
+        setSelectedId(id); setSelectedSymbol(symbol); setMarketType("Forex");
+        setDateFrom(new Date(data[0].time * 1000).toISOString().slice(0, 10));
+        setDateTo(new Date(data[data.length - 1].time * 1000).toISOString().slice(0, 10));
+        setTimeframe("1m");
+        setStatus(`Imported ${data.length.toLocaleString()} compressed Bid/Ask candles from this file. It remains local to this device; check its manifest and data rights before any sharing.`);
+        return;
+      }
       const histDataMatch = /^DAT_ASCII_[A-Z0-9]+_T_/i.test(file.name);
       if (histDataMatch) {
         const parsedTicks = parseHistDataTicks(text);
