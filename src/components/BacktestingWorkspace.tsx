@@ -524,7 +524,7 @@ export default function BacktestingWorkspace() {
         <div className="backtest-market-home-top"><div><span className="section-kicker">YEMZY EDGE · MARKETS</span><h2>Choose a market</h2><p>Select an instrument to open its dedicated chart workspace.</p></div><span className="backtest-local-badge">HISTORICAL REPLAY</span></div>
         <div className="backtest-market-search"><span>⌕</span><input aria-label="Search all forex pairs" placeholder="Search currency pairs…" value={fxSearch} onChange={(event) => setFxSearch(event.target.value.toUpperCase())} /></div>
         <div className="backtest-market-groups">{Object.keys(FX_PAIR_GROUPS).map((group) => <button type="button" key={group} className={fxGroup===group?"active":""} onClick={()=>setFxGroup(group)}>{group}</button>)}</div>
-        <div className="backtest-market-grid">{(fxSearch ? FX_PAIRS.filter((pair)=>pair.includes(fxSearch.replace(/\\s/g,""))) : FX_PAIR_GROUPS[fxGroup] || []).map((symbol)=>{
+        <div className="backtest-market-grid">{(fxSearch ? FX_PAIRS.filter((pair)=>pair.includes(fxSearch.replace(/\s/g,""))) : FX_PAIR_GROUPS[fxGroup] || []).map((symbol)=>{
           const item=datasets.find((dataset)=>dataset.symbol.toUpperCase()===symbol);
           return <button type="button" key={symbol} className="backtest-market-card" onClick={()=>{setSelectedSymbol(symbol);setMarketType("Forex");setSelectedId(item?.id||"");setDateFrom(item?new Date(item.firstTime*1000).toISOString().slice(0,10):"");setDateTo(item?new Date(item.lastTime*1000).toISOString().slice(0,10):"");setWorkspaceOpen(true);}}><span className="backtest-market-symbol">{symbol}</span><span className="backtest-market-meta">{item?item.count.toLocaleString()+" historical bars":"No local history"}</span><span className="backtest-market-open">Open chart →</span></button>;
         })}</div>
@@ -538,7 +538,7 @@ export default function BacktestingWorkspace() {
       </div>}
       {workspaceOpen && <div className="backtest-workspace-screen">
       <div className="backtest-workspace-topbar"><button type="button" onClick={()=>setWorkspaceOpen(false)}>← Markets</button><div><strong>{selectedSymbol}</strong><span>{selectedDataset?`${selectedDataset.count.toLocaleString()} local candles`:"No local historical data"}</span></div><button type="button" onClick={()=>setShowDataLibrary((value)=>!value)}>＋ Data</button><button type="button" onClick={()=>setShowWatchlist((value)=>!value)}>{showWatchlist?"Hide watchlist":"Show watchlist"}</button></div>
-      {showDataLibrary && <div className="backtest-data-panel backtest-inline-library">
+      <div className="backtest-chart-layout">
         {showWatchlist && <aside className="backtest-watchlist">
           <div className="backtest-watchlist-heading"><strong>FOREX MARKETS</strong><span>{FX_PAIRS.length} currency pairs · local data only</span></div>
           <input className="backtest-fx-search" aria-label="Search forex pairs" placeholder="⌕ Search pair (e.g. EUR/USD)" value={fxSearch} onChange={(event) => setFxSearch(event.target.value.toUpperCase())} />
