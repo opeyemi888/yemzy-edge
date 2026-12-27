@@ -11,7 +11,7 @@ const MAX_IN_MEMORY_CANDLES = 300000;
 const SESSION_KEY = "yemzy-edge-backtest-session-v1";
 const FX_PAIR_GROUPS: Record<string, string[]> = {"Major pairs":["EUR/USD","GBP/USD","USD/JPY","USD/CHF","USD/CAD","AUD/USD","NZD/USD"],"Minor pairs":["EUR/GBP","EUR/JPY","EUR/CHF","EUR/CAD","EUR/AUD","EUR/NZD","GBP/JPY","GBP/CHF","GBP/CAD","GBP/AUD","GBP/NZD","AUD/JPY","AUD/CHF","AUD/CAD","AUD/NZD","NZD/JPY","NZD/CHF","NZD/CAD","CAD/JPY","CAD/CHF","CHF/JPY"],"European crosses":["EUR/PLN","EUR/HUF","EUR/CZK","EUR/SEK","EUR/NOK","EUR/DKK","EUR/TRY","GBP/PLN","GBP/SEK","GBP/NOK","GBP/TRY","CHF/PLN"],"Asia-Pacific":["USD/CNH","USD/SGD","USD/HKD","USD/KRW","USD/INR","USD/THB","USD/TWD","USD/IDR","USD/PHP","AUD/SGD","AUD/NZD","NZD/SGD","SGD/JPY","CNH/JPY"],"Emerging markets":["USD/MXN","USD/ZAR","USD/TRY","USD/BRL","USD/PLN","USD/HUF","USD/CZK","USD/SEK","USD/NOK","USD/DKK","USD/ILS","USD/SAR","USD/AED","USD/EGP","USD/NGN","USD/KES"]};
 const FX_PAIRS = Object.values(FX_PAIR_GROUPS).flat();
-type ChartDrawing = { id: string; kind: "trend" | "horizontal" | "vertical"; x1: number; y1: number; x2: number; y2: number };
+type ChartDrawing = { id: string; kind: "trend" | "ray" | "horizontal" | "vertical" | "rectangle"; time1: number; price1: number; time2: number; price2: number; color: string; fill: string; lineWidth: number };
 
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -211,9 +211,14 @@ export default function BacktestingWorkspace() {
   const [selectedSymbol, setSelectedSymbol] = useState("EUR/USD");
   const [fxSearch, setFxSearch] = useState("");
   const [fxGroup, setFxGroup] = useState("Major pairs");
-  const [drawingTool, setDrawingTool] = useState<"cursor" | "trend" | "horizontal" | "vertical">("cursor");
+  const [drawingTool, setDrawingTool] = useState<"cursor" | "trend" | "ray" | "horizontal" | "vertical" | "rectangle">("cursor");
   const [drawings, setDrawings] = useState<ChartDrawing[]>([]);
-  const [pendingDrawing, setPendingDrawing] = useState<{x:number;y:number}|null>(null);
+  const [pendingDrawing, setPendingDrawing] = useState<{time:number;price:number}|null>(null);
+  const [drawingColor, setDrawingColor] = useState("#f4c76b");
+  const [drawingFill, setDrawingFill] = useState("#f4c76b");
+  const [drawingWidth, setDrawingWidth] = useState(2);
+  const [selectedDrawingId, setSelectedDrawingId] = useState("");
+  const [chartRevision, setChartRevision] = useState(0);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [cursor, setCursor] = useState(0);
@@ -293,9 +298,20 @@ export default function BacktestingWorkspace() {
       wickUpColor: "#16a085", wickDownColor: "#e05d6f",
     });
     chartRef.current = chart;
-    const observer = new ResizeObserver(() => chart.applyOptions({ width: chartHost.current?.clientWidth || 600 }));
+    const refreshDrawingCoordinates = () => setChartRevision((value) => value + 1);
+    chart.timeScale().subscribeVisibleLogicalRangeChange(refreshDrawingCoordinates);
+    chart.subscribeCrosshairMove(refreshDrawingCoordinates);
+    const observer = new ResizeObserver(() => {
+      chart.applyOptions({ width: chartHost.current?.clientWidth || 600 });
+      refreshDrawingCoordinates();
+    });
     observer.observe(chartHost.current);
-    return () => { observer.disconnect(); chart.remove(); chartRef.current = null; seriesRef.current = null; };
+    return () => {
+      observer.disconnect();
+      chart.timeScale().unsubscribeVisibleLogicalRangeChange(refreshDrawingCoordinates);
+      chart.unsubscribeCrosshairMove(refreshDrawingCoordinates);
+      chart.remove(); chartRef.current = null; seriesRef.current = null;
+    };
   }, []);
 
   useEffect(() => {
@@ -348,6 +364,20 @@ export default function BacktestingWorkspace() {
       return { ...trade, exit, exitTime: firstHit.time, result: reward >= 0 ? "win" : "loss", pnl: risk > 0 ? reward / risk : 0 };
     }));
   }, [cursor, candles]);
+
+  const chartSize = { width: chartHost.current?.clientWidth || 1000, height: chartHost.current?.clientHeight || 500 };
+  const drawingPixel = (drawing: ChartDrawing) => {
+    const chart = chartRef.current;
+    const series = seriesRef.current as (typeof seriesRef.current & { priceToCoordinate?: (price: number) => number | null }) | null;
+    if (!chart || !series?.priceToCoordinate) return null;
+    const x1 = drawing.kind === "horizontal" ? 0 : chart.timeScale().timeToCoordinate(drawing.time1 as UTCTimestamp);
+    const x2 = drawing.kind === "horizontal" ? chartSize.width : chart.timeScale().timeToCoordinate(drawing.time2 as UTCTimestamp);
+    const y1 = drawing.kind === "vertical" ? 0 : series.priceToCoordinate(drawing.price1);
+    const y2 = drawing.kind === "vertical" ? chartSize.height : series.priceToCoordinate(drawing.price2);
+    if (x1 === null || x2 === null || y1 === null || y2 === null) return null;
+    return { x1, y1, x2, y2 };
+  };
+  void chartRevision;
 
   async function importCsv(file: File) {
     setBusy(true); setPlaying(false); setStatus("Reading and validating historical candles…");
@@ -507,29 +537,59 @@ export default function BacktestingWorkspace() {
         </aside>
         <div className="backtest-chart-panel">
         <div className="backtest-chart-toolbar"><div><strong>{selectedDataset?.symbol || selectedSymbol}</strong><span>{timeframe} · {current ? formatDate(current.time) : "No replay loaded"}</span></div><div className="backtest-chart-tools"><div className="backtest-timeframe-chips" aria-label="Chart timeframe">{["1m","5m","15m","1h","4h","1D"].map((item) => <button type="button" key={item} className={timeframe === item ? "active" : ""} aria-pressed={timeframe === item} onClick={() => setTimeframe(item)}>{item}</button>)}</div><label>Timeframe<select value={timeframe} onChange={(event) => setTimeframe(event.target.value)}><option value="1m">1 minute</option><option value="5m">5 minutes</option><option value="15m">15 minutes</option><option value="30m">30 minutes</option><option value="1h">1 hour</option><option value="4h">4 hours</option><option value="1D">Daily</option><option value="1W">Weekly</option><option value="1M">Monthly</option><option value="1Y">Yearly</option></select></label><button type="button" className="backtest-expand-chart" onClick={() => { const target = chartHost.current?.parentElement; if (target && !document.fullscreenElement) void target.requestFullscreen?.(); else if (document.fullscreenElement) void document.exitFullscreen?.(); }} aria-label="Expand chart">⛶</button></div></div>
-        <div className="backtest-chart-canvas" ref={chartHost} onClick={(event) => {
-          if (drawingTool === "cursor" || !chartHost.current) return;
+        <div className={`backtest-chart-canvas ${drawingTool === "cursor" ? "drawing-cursor" : "drawing-active"}`} ref={chartHost} onClick={(event) => {
+          if (drawingTool === "cursor" || !chartHost.current || !chartRef.current || !seriesRef.current) return;
           const rect = chartHost.current.getBoundingClientRect();
-          const point = { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height };
-          if (drawingTool === "horizontal") { setDrawings((items) => [...items, { id: String(Date.now()), kind: "horizontal", x1: 0, x2: 1, y1: point.y, y2: point.y }]); return; }
-          if (drawingTool === "vertical") { setDrawings((items) => [...items, { id: String(Date.now()), kind: "vertical", x1: point.x, x2: point.x, y1: 0, y2: 1 }]); return; }
-          if (!pendingDrawing) setPendingDrawing(point);
-          else { setDrawings((items) => [...items, { id: String(Date.now()), kind: "trend", x1: pendingDrawing.x, y1: pendingDrawing.y, x2: point.x, y2: point.y }]); setPendingDrawing(null); setDrawingTool("cursor"); }
+          const x = event.clientX - rect.left;
+          const y = event.clientY - rect.top;
+          const rawTime = chartRef.current.timeScale().coordinateToTime(x);
+          const price = (seriesRef.current as typeof seriesRef.current & { coordinateToPrice?: (coordinate: number) => number | null })?.coordinateToPrice?.(y);
+          if (typeof rawTime !== "number" || price === null || price === undefined || !Number.isFinite(price)) return;
+          const point = { time: rawTime, price };
+          const makeDrawing = (kind: ChartDrawing["kind"], first: {time:number;price:number}, second: {time:number;price:number}): ChartDrawing => ({
+            id: `${Date.now()}-${Math.random().toString(36).slice(2,7)}`, kind,
+            time1: first.time, price1: first.price, time2: second.time, price2: second.price,
+            color: drawingColor, fill: drawingFill, lineWidth: drawingWidth,
+          });
+          if (drawingTool === "horizontal" || drawingTool === "vertical") {
+            const drawing = drawingTool === "horizontal"
+              ? makeDrawing("horizontal", point, point)
+              : makeDrawing("vertical", point, point);
+            setDrawings((items) => [...items, drawing]); setSelectedDrawingId(drawing.id); return;
+          }
+          if (!pendingDrawing) { setPendingDrawing(point); return; }
+          const drawing = makeDrawing(drawingTool, pendingDrawing, point);
+          setDrawings((items) => [...items, drawing]);
+          setSelectedDrawingId(drawing.id); setPendingDrawing(null); setDrawingTool("cursor");
         }}>
           {!candles.length && <div className="backtest-chart-empty">{busy ? "Loading historical candles…" : selectedDataset ? "No candles in this date range." : "No local history for this pair yet. Import historical data to populate the chart."}</div>}
-          <svg className="backtest-drawing-layer" viewBox="0 0 1000 500" preserveAspectRatio="none" aria-label="Chart drawings">
-            {drawings.map((drawing) => <line key={drawing.id} x1={drawing.x1*1000} y1={drawing.y1*500} x2={drawing.x2*1000} y2={drawing.y2*500} className={drawing.kind==="horizontal"?"drawing-horizontal":drawing.kind==="vertical"?"drawing-vertical":"drawing-trend"} />)}
-            {pendingDrawing && <circle cx={pendingDrawing.x*1000} cy={pendingDrawing.y*500} r="5" className="drawing-anchor" />}
+          <svg className="backtest-drawing-layer" viewBox={`0 0 ${chartSize.width} ${chartSize.height}`} aria-label="Chart drawings">
+            {drawings.map((drawing) => {
+              const p = drawingPixel(drawing);
+              if (!p) return null;
+              const common = { stroke: drawing.color, strokeWidth: drawing.lineWidth, vectorEffect: "non-scaling-stroke" as const };
+              if (drawing.kind === "horizontal") return <line key={drawing.id} x1={0} y1={p.y1} x2={chartSize.width} y2={p.y1} {...common} />;
+              if (drawing.kind === "vertical") return <line key={drawing.id} x1={p.x1} y1={0} x2={p.x1} y2={chartSize.height} {...common} />;
+              if (drawing.kind === "rectangle") return <rect key={drawing.id} x={Math.min(p.x1,p.x2)} y={Math.min(p.y1,p.y2)} width={Math.max(1,Math.abs(p.x2-p.x1))} height={Math.max(1,Math.abs(p.y2-p.y1))} stroke={drawing.color} strokeWidth={drawing.lineWidth} fill={drawing.fill} fillOpacity={0.18} vectorEffect="non-scaling-stroke" />;
+              if (drawing.kind === "ray") {
+                const endY = p.x2 === p.x1 ? p.y2 : p.y1 + ((p.y2-p.y1)/(p.x2-p.x1))*(chartSize.width-p.x1);
+                return <line key={drawing.id} x1={p.x1} y1={p.y1} x2={chartSize.width} y2={endY} {...common} />;
+              }
+              return <line key={drawing.id} x1={p.x1} y1={p.y1} x2={p.x2} y2={p.y2} {...common} />;
+            })}
+            {pendingDrawing && <circle cx={chartRef.current?.timeScale().timeToCoordinate(pendingDrawing.time as UTCTimestamp) ?? 0} cy={(seriesRef.current as typeof seriesRef.current & {priceToCoordinate?:(price:number)=>number|null})?.priceToCoordinate?.(pendingDrawing.price) ?? 0} r="5" fill={drawingColor} stroke="#111827" strokeWidth="2" />}
           </svg>
         </div>
         <div className="backtest-chart-drawing-tools" aria-label="Chart drawing tools">
-          <span>TOOLS</span>
-          <button type="button" className={drawingTool==="cursor"?"active":""} onClick={() => {setDrawingTool("cursor");setPendingDrawing(null);}}>↖ Cursor</button>
-          <button type="button" className={drawingTool==="trend"?"active":""} onClick={() => {setDrawingTool("trend");setPendingDrawing(null);}}>／ Trend line</button>
-          <button type="button" className={drawingTool==="horizontal"?"active":""} onClick={() => setDrawingTool("horizontal")}>— Horizontal</button>
-          <button type="button" className={drawingTool==="vertical"?"active":""} onClick={() => setDrawingTool("vertical")}>│ Vertical</button>
-          <button type="button" onClick={() => {setDrawings([]);setPendingDrawing(null);}}>⌫ Clear drawings</button>
-          <small>{drawingTool==="trend"?"Tap two chart points to draw a trend line.":drawingTool==="horizontal"?"Tap the chart to place a horizontal level.":drawingTool==="vertical"?"Tap the chart to place a vertical marker.":"Select a drawing tool to annotate the chart."}</small>
+          <span>DRAW</span>
+          {([["cursor","↖ Cursor"],["trend","／ Trend"],["ray","↗ Ray"],["horizontal","— Horizontal"],["vertical","│ Vertical"],["rectangle","▭ Rectangle"]] as const).map(([tool,label]) => <button key={tool} type="button" className={drawingTool===tool?"active":""} aria-pressed={drawingTool===tool} onClick={() => {setDrawingTool(tool);setPendingDrawing(null);}}>{label}</button>)}
+          <label className="drawing-color-control">Line <input aria-label="Drawing line colour" type="color" value={drawingColor} onChange={(event) => setDrawingColor(event.target.value)} /></label>
+          <label className="drawing-color-control">Fill <input aria-label="Rectangle fill colour" type="color" value={drawingFill} onChange={(event) => setDrawingFill(event.target.value)} /></label>
+          <label className="drawing-width-control">Width <select aria-label="Drawing line width" value={drawingWidth} onChange={(event) => setDrawingWidth(Number(event.target.value))}><option value={1}>1px</option><option value={2}>2px</option><option value={3}>3px</option><option value={4}>4px</option></select></label>
+          <button type="button" disabled={!selectedDrawingId} onClick={() => {setDrawings((items)=>items.filter((item)=>item.id!==selectedDrawingId));setSelectedDrawingId("");}}>Delete selected</button>
+          <button type="button" disabled={!drawings.length} onClick={() => {setDrawings((items)=>items.slice(0,-1));setSelectedDrawingId("");}}>Undo</button>
+          <button type="button" disabled={!drawings.length} onClick={() => {setDrawings([]);setSelectedDrawingId("");setPendingDrawing(null);}}>Clear all</button>
+          <small>{drawingTool==="trend"||drawingTool==="ray"||drawingTool==="rectangle"?"Tap two chart points to place this drawing.":drawingTool==="horizontal"?"Tap once to place a price level.":drawingTool==="vertical"?"Tap once to place a time marker.":"Choose a tool, colour and width, then annotate the chart. Drawings are anchored to chart time and price."}</small>
         </div>
         <div className="backtest-replay-controls"><button type="button" onClick={() => { setPlaying(false); setCursor(0); }} disabled={!candles.length}>↺ Reset</button><button type="button" onClick={stepBack} disabled={!candles.length || cursor === 0}>◀ Step back</button><button type="button" className="backtest-play-button" onClick={() => setPlaying((value) => !value)} disabled={!candles.length || cursor >= candles.length - 1}>{playing ? "Ⅱ Pause" : "▶ Play"}</button><button type="button" onClick={stepForward} disabled={!candles.length || cursor >= candles.length - 1}>Step forward ▶</button><label>Speed<select value={speed} onChange={(event) => setSpeed(Number(event.target.value))}><option value={0.5}>0.5×</option><option value={1}>1×</option><option value={2}>2×</option><option value={5}>5×</option><option value={10}>10×</option></select></label></div>
         <div className="backtest-progress"><span>{candles.length ? `Candle ${(cursor + 1).toLocaleString()} of ${candles.length.toLocaleString()}` : "Waiting for data"}</span><input aria-label="Replay position" type="range" min="0" max={Math.max(0, candles.length - 1)} value={cursor} disabled={!candles.length} onChange={(event) => { setPlaying(false); setCursor(Number(event.target.value)); }} /><span>{candles.length ? `${Math.round(((cursor + 1) / candles.length) * 100)}%` : "0%"}</span></div>
