@@ -516,7 +516,7 @@ export default function BacktestingWorkspace() {
 
   return (
     <section className="backtest-workspace">
-      <div className="backtest-heading">
+      <div className={`backtest-heading ${workspaceOpen ? "backtest-heading-hidden" : ""}`}>
         <div><span className="section-kicker">HISTORICAL MARKET PRACTICE</span><h1>Backtesting</h1><p>Replay genuine historical candles, one bar at a time. No future candles are shown.</p></div>
         <span className="backtest-local-badge">LOCAL DATA · PRIVATE</span>
       </div>
@@ -526,7 +526,7 @@ export default function BacktestingWorkspace() {
         <div className="backtest-market-groups">{Object.keys(FX_PAIR_GROUPS).map((group) => <button type="button" key={group} className={fxGroup===group?"active":""} onClick={()=>setFxGroup(group)}>{group}</button>)}</div>
         <div className="backtest-market-grid">{(fxSearch ? FX_PAIRS.filter((pair)=>pair.includes(fxSearch.replace(/\s/g,""))) : FX_PAIR_GROUPS[fxGroup] || []).map((symbol)=>{
           const item=datasets.find((dataset)=>dataset.symbol.toUpperCase()===symbol);
-          return <button type="button" key={symbol} className="backtest-market-card" onClick={()=>{setSelectedSymbol(symbol);setMarketType("Forex");setSelectedId(item?.id||"");setDateFrom(item?new Date(item.firstTime*1000).toISOString().slice(0,10):"");setDateTo(item?new Date(item.lastTime*1000).toISOString().slice(0,10):"");setWorkspaceOpen(true);}}><span className="backtest-market-symbol">{symbol}</span><span className="backtest-market-meta">{item?item.count.toLocaleString()+" historical bars":"No local history"}</span><span className="backtest-market-open">Open chart →</span></button>;
+          return <button type="button" key={symbol} className="backtest-market-card" onClick={()=>{setSelectedSymbol(symbol);setMarketType("Forex");setSelectedId(item?.id||"");setDateFrom(item?new Date(item.firstTime*1000).toISOString().slice(0,10):"");setDateTo(item?new Date(item.lastTime*1000).toISOString().slice(0,10):"");setShowDataLibrary(false);setWorkspaceOpen(true);}}><span className="backtest-market-symbol">{symbol}</span><span className="backtest-market-meta">{item?item.count.toLocaleString()+" historical bars":"No local history"}</span><span className="backtest-market-open">Open chart →</span></button>;
         })}</div>
         <div className="backtest-market-footer"><span>{FX_PAIRS.length} curated FX instruments · no live quotes</span><button type="button" onClick={()=>setShowDataLibrary(true)}>Historical data library & import</button></div>
       </div>}
