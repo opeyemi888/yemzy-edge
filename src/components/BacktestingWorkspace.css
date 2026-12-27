@@ -109,3 +109,31 @@
 @media(max-width:900px){.backtest-chart-layout{grid-template-columns:145px minmax(0,1fr)}.backtest-timeframe-chips button{padding:0 5px}}
 @media(max-width:680px){.backtest-chart-layout{grid-template-columns:1fr;gap:8px}.backtest-watchlist{display:flex;align-items:center;gap:5px;overflow-x:auto;padding:8px}.backtest-watchlist-heading{flex:none;padding:0 8px;border:0}.backtest-watchlist-item{width:auto;flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin:0;padding:8px 10px}.backtest-chart-tools{gap:5px}.backtest-timeframe-chips{overflow-x:auto}.backtest-timeframe-chips button{padding:0 5px;font-size:8px}.backtest-chart-toolbar select{max-width:92px}.backtest-chart-canvas{height:clamp(300px,52vh,480px)}}
 @media(max-width:680px) and (orientation:landscape){.backtest-heading{display:none}.backtest-data-panel{padding:8px;margin-bottom:8px}.backtest-data-panel>.backtest-panel-heading,.backtest-instrument-note{display:none}.backtest-chart-layout{grid-template-columns:112px minmax(0,1fr)}.backtest-watchlist{display:block;overflow-y:auto;overflow-x:hidden;max-height:calc(100vh - 90px)}.backtest-watchlist-heading{padding-bottom:7px}.backtest-watchlist-item{width:100%;align-items:flex-start;margin-top:3px}.backtest-chart-canvas{height:calc(100vh - 190px);min-height:220px}.backtest-replay-controls{padding:7px}.backtest-progress{padding-bottom:7px}}
+
+
+/* TradingView-style FX symbol browser and chart drawing toolbar */
+.backtest-watchlist{display:flex;flex-direction:column;max-height:690px;min-height:420px}
+.backtest-fx-search{width:100%;min-height:36px;margin:10px 0 8px;padding:0 10px;border:1px solid #344256;border-radius:7px;background:#172335;color:#edf3fb;font-size:10px;outline:none}
+.backtest-fx-search:focus{border-color:#818cf8}
+.backtest-fx-groups{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.backtest-fx-groups button{padding:6px 7px;border:1px solid #2b394d;border-radius:6px;background:#172335;color:#91a0b5;font-size:8px;cursor:pointer}
+.backtest-fx-groups button.active{border-color:#5965c9;background:#28345a;color:#e0e4ff}
+.backtest-fx-list{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.backtest-fx-list .backtest-watchlist-item{margin-top:2px;padding:9px 7px}
+.backtest-fx-list .backtest-watchlist-item span{font-variant-numeric:tabular-nums}
+.backtest-fx-footnote{margin-top:auto;padding:10px 6px 2px;border-top:1px solid rgba(148,163,184,.13);color:#74849a;font-size:8px;line-height:1.6}
+.backtest-chart-canvas{overflow:hidden}
+.backtest-drawing-layer{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;overflow:visible}
+.backtest-drawing-layer line{vector-effect:non-scaling-stroke;stroke-width:1.5;stroke-dasharray:6 4}
+.backtest-drawing-layer .drawing-trend{stroke:#f4c76b}
+.backtest-drawing-layer .drawing-horizontal{stroke:#60d6b0;stroke-dasharray:7 4}
+.backtest-drawing-layer .drawing-vertical{stroke:#8da8ff;stroke-dasharray:4 4}
+.backtest-drawing-layer .drawing-anchor{fill:#f4c76b;stroke:#111827;stroke-width:2;vector-effect:non-scaling-stroke}
+.backtest-chart-canvas:has(.backtest-drawing-layer){cursor:crosshair}
+.backtest-chart-drawing-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:9px 12px;border-top:1px solid rgba(148,163,184,.14);background:#101a29}
+.backtest-chart-drawing-tools>span{margin:0 5px 0 2px;color:#73839a;font-size:8px;font-weight:800;letter-spacing:.12em}
+.backtest-chart-drawing-tools button{min-height:30px;padding:0 9px;border:1px solid #344256;border-radius:6px;background:#1b293b;color:#c1ccda;font-size:9px;font-weight:650;cursor:pointer}
+.backtest-chart-drawing-tools button.active{border-color:#7779e8;background:#34345f;color:#fff}
+.backtest-chart-drawing-tools small{flex-basis:100%;padding:2px 3px 0;color:#7f8da1;font-size:8px;line-height:1.5}
+@media(max-width:680px){.backtest-watchlist{max-height:260px;min-height:0}.backtest-fx-groups{flex-wrap:nowrap;overflow-x:auto}.backtest-fx-groups button{white-space:nowrap}.backtest-fx-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 5px;max-height:170px}.backtest-fx-list .backtest-watchlist-item{min-width:0}.backtest-fx-footnote{font-size:8px}.backtest-chart-drawing-tools{gap:5px;padding:8px}.backtest-chart-drawing-tools button{min-height:32px;padding:0 7px;font-size:8px}}
+@media(max-width:680px) and (orientation:landscape){.backtest-watchlist{max-height:calc(100vh - 100px);min-height:0}.backtest-fx-list{display:block;max-height:none}.backtest-fx-list .backtest-watchlist-item{width:100%}}
