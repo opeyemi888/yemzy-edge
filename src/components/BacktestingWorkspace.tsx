@@ -211,6 +211,9 @@ export default function BacktestingWorkspace() {
   const [selectedSymbol, setSelectedSymbol] = useState("EUR/USD");
   const [fxSearch, setFxSearch] = useState("");
   const [fxGroup, setFxGroup] = useState("Major pairs");
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const [showWatchlist, setShowWatchlist] = useState(true);
+  const [showDataLibrary, setShowDataLibrary] = useState(false);
   const [drawingTool, setDrawingTool] = useState<"cursor" | "trend" | "ray" | "horizontal" | "vertical" | "rectangle">("cursor");
   const [drawings, setDrawings] = useState<ChartDrawing[]>([]);
   const [pendingDrawing, setPendingDrawing] = useState<{time:number;price:number}|null>(null);
@@ -517,13 +520,26 @@ export default function BacktestingWorkspace() {
         <div><span className="section-kicker">HISTORICAL MARKET PRACTICE</span><h1>Backtesting</h1><p>Replay genuine historical candles, one bar at a time. No future candles are shown.</p></div>
         <span className="backtest-local-badge">LOCAL DATA · PRIVATE</span>
       </div>
-      <div className="backtest-data-panel">
+      {!workspaceOpen && <div className="backtest-market-home">
+        <div className="backtest-market-home-top"><div><span className="section-kicker">YEMZY EDGE · MARKETS</span><h2>Choose a market</h2><p>Select an instrument to open its dedicated chart workspace.</p></div><span className="backtest-local-badge">HISTORICAL REPLAY</span></div>
+        <div className="backtest-market-search"><span>⌕</span><input aria-label="Search all forex pairs" placeholder="Search currency pairs…" value={fxSearch} onChange={(event) => setFxSearch(event.target.value.toUpperCase())} /></div>
+        <div className="backtest-market-groups">{Object.keys(FX_PAIR_GROUPS).map((group) => <button type="button" key={group} className={fxGroup===group?"active":""} onClick={()=>setFxGroup(group)}>{group}</button>)}</div>
+        <div className="backtest-market-grid">{(fxSearch ? FX_PAIRS.filter((pair)=>pair.includes(fxSearch.replace(/\\s/g,""))) : FX_PAIR_GROUPS[fxGroup] || []).map((symbol)=>{
+          const item=datasets.find((dataset)=>dataset.symbol.toUpperCase()===symbol);
+          return <button type="button" key={symbol} className="backtest-market-card" onClick={()=>{setSelectedSymbol(symbol);setMarketType("Forex");setSelectedId(item?.id||"");setDateFrom(item?new Date(item.firstTime*1000).toISOString().slice(0,10):"");setDateTo(item?new Date(item.lastTime*1000).toISOString().slice(0,10):"");setWorkspaceOpen(true);}}><span className="backtest-market-symbol">{symbol}</span><span className="backtest-market-meta">{item?item.count.toLocaleString()+" historical bars":"No local history"}</span><span className="backtest-market-open">Open chart →</span></button>;
+        })}</div>
+        <div className="backtest-market-footer"><span>{FX_PAIRS.length} curated FX instruments · no live quotes</span><button type="button" onClick={()=>setShowDataLibrary(true)}>Historical data library & import</button></div>
+      </div>}
+      {showDataLibrary && <div className="backtest-data-panel">
         <div className="backtest-panel-heading"><div><strong>Historical data library</strong><span>Choose a market and instrument, then import its genuine OHLC history. Imported candles stay in this browser on this device.</span></div><label className="backtest-import-button">{busy ? "Processing…" : "＋ Import candles"}<input type="file" accept=".csv,text/csv,.txt,text/plain,.jsonl.gz,.gz" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (file) void importCsv(file); event.currentTarget.value = ""; }} /></label></div>
         <div className="backtest-instrument-row"><label>Market<select value={marketType} onChange={(event) => { const next = event.target.value; setMarketType(next); setSelectedSymbol(next === "Forex" ? "EUR/USD" : next === "Crypto" ? "BTC/USDT" : next === "Metals" ? "XAU/USD" : next === "Indices" ? "US100" : "AAPL"); }}><option>Forex</option><option>Crypto</option><option>Metals</option><option>Indices</option><option>Stocks</option></select></label><label>Instrument<select value={selectedSymbol} onChange={(event) => setSelectedSymbol(event.target.value)}>{(marketType === "Forex" ? ["EUR/USD","GBP/USD","USD/JPY","GBP/JPY","AUD/USD","USD/CAD","NZD/USD","EUR/GBP","EUR/JPY"] : marketType === "Crypto" ? ["BTC/USDT","ETH/USDT","BNB/USDT","SOL/USDT","XRP/USDT","ADA/USDT"] : marketType === "Metals" ? ["XAU/USD","XAG/USD"] : marketType === "Indices" ? ["US100","US500","US30","GER40","UK100"] : ["AAPL","MSFT","NVDA","TSLA","AMZN","GOOGL"]).map((symbol) => <option key={symbol} value={symbol}>{symbol}</option>)}</select></label><span className="backtest-instrument-note">Instrument labels organise your imported datasets; actual availability depends on the historical source.</span></div>
         {datasets.length > 0 ? <div className="backtest-dataset-row"><label>Dataset<select value={selectedId} onChange={(event) => { const id = event.target.value; setSelectedId(id); const item = datasets.find((dataset) => dataset.id === id); setDateFrom(item ? new Date(item.firstTime * 1000).toISOString().slice(0, 10) : ""); setDateTo(item ? new Date(item.lastTime * 1000).toISOString().slice(0, 10) : ""); }}><option value="">Choose historical dataset</option>{datasets.map((item) => <option key={item.id} value={item.id}>{item.symbol} · {item.count.toLocaleString()} candles</option>)}</select></label><div className="backtest-coverage"><span>Available coverage</span><strong>{selectedDataset ? `${formatDate(selectedDataset.firstTime)} — ${formatDate(selectedDataset.lastTime)}` : "—"}</strong></div><label>From<input type="date" value={dateFrom} min={selectedDataset ? new Date(selectedDataset.firstTime * 1000).toISOString().slice(0, 10) : undefined} max={dateTo || undefined} onChange={(event) => setDateFrom(event.target.value)} /></label><label>To<input type="date" value={dateTo} min={dateFrom || undefined} max={selectedDataset ? new Date(selectedDataset.lastTime * 1000).toISOString().slice(0, 10) : undefined} onChange={(event) => setDateTo(event.target.value)} /></label></div> : <div className="backtest-empty-data"><strong>Your historical library is empty.</strong><p>Import HistData tick CSV, a YEMZY EDGE compressed Bid/Ask .jsonl.gz dataset, or supported OHLC CSV. EDGE preserves missing periods and does not invent prices.</p></div>}
-      </div>
-      <div className="backtest-chart-layout">
-        <aside className="backtest-watchlist">
+        <div className="backtest-library-actions"><button type="button" onClick={()=>setShowDataLibrary(false)}>Close library</button></div>
+      </div>}
+      {workspaceOpen && <div className="backtest-workspace-screen">
+      <div className="backtest-workspace-topbar"><button type="button" onClick={()=>setWorkspaceOpen(false)}>← Markets</button><div><strong>{selectedSymbol}</strong><span>{selectedDataset?`${selectedDataset.count.toLocaleString()} local candles`:"No local historical data"}</span></div><button type="button" onClick={()=>setShowDataLibrary((value)=>!value)}>＋ Data</button><button type="button" onClick={()=>setShowWatchlist((value)=>!value)}>{showWatchlist?"Hide watchlist":"Show watchlist"}</button></div>
+      {showDataLibrary && <div className="backtest-data-panel backtest-inline-library">
+        {showWatchlist && <aside className="backtest-watchlist">
           <div className="backtest-watchlist-heading"><strong>FOREX MARKETS</strong><span>{FX_PAIRS.length} currency pairs · local data only</span></div>
           <input className="backtest-fx-search" aria-label="Search forex pairs" placeholder="⌕ Search pair (e.g. EUR/USD)" value={fxSearch} onChange={(event) => setFxSearch(event.target.value.toUpperCase())} />
           <div className="backtest-fx-groups">{Object.keys(FX_PAIR_GROUPS).map((group) => <button type="button" key={group} className={fxGroup === group ? "active" : ""} onClick={() => setFxGroup(group)}>{group}</button>)}</div>
@@ -533,8 +549,11 @@ export default function BacktestingWorkspace() {
               <strong>{symbol}</strong><span>{item ? item.count.toLocaleString()+" bars" : "No data"}</span>
             </button>;
           })}</div>
-          <div className="backtest-fx-footnote">Pairs are selectable instruments, not live quotes. Import licensed historical data to populate a chart.</div>
-        </aside>
+          <div className="backtest-fx-footnote">Selectable symbols only — not live quotes. Import licensed history to populate a chart.</div>
+        </aside>}
+        <div className="backtest-chart-tool-rail" aria-label="Drawing tools">
+          {([["cursor","↖","Cursor"],["trend","／","Trend"],["ray","↗","Ray"],["horizontal","―","Horizontal"],["vertical","│","Vertical"],["rectangle","▭","Rectangle"]] as const).map(([tool,glyph,label])=><button type="button" key={tool} title={label} aria-label={label} className={drawingTool===tool?"active":""} onClick={()=>{setDrawingTool(tool);setPendingDrawing(null);}}>{glyph}</button>)}
+        </div>
         <div className="backtest-chart-panel">
         <div className="backtest-chart-toolbar"><div><strong>{selectedDataset?.symbol || selectedSymbol}</strong><span>{timeframe} · {current ? formatDate(current.time) : "No replay loaded"}</span></div><div className="backtest-chart-tools"><div className="backtest-timeframe-chips" aria-label="Chart timeframe">{["1m","5m","15m","1h","4h","1D"].map((item) => <button type="button" key={item} className={timeframe === item ? "active" : ""} aria-pressed={timeframe === item} onClick={() => setTimeframe(item)}>{item}</button>)}</div><label>Timeframe<select value={timeframe} onChange={(event) => setTimeframe(event.target.value)}><option value="1m">1 minute</option><option value="5m">5 minutes</option><option value="15m">15 minutes</option><option value="30m">30 minutes</option><option value="1h">1 hour</option><option value="4h">4 hours</option><option value="1D">Daily</option><option value="1W">Weekly</option><option value="1M">Monthly</option><option value="1Y">Yearly</option></select></label><button type="button" className="backtest-expand-chart" onClick={() => { const target = chartHost.current?.parentElement; if (target && !document.fullscreenElement) void target.requestFullscreen?.(); else if (document.fullscreenElement) void document.exitFullscreen?.(); }} aria-label="Expand chart">⛶</button></div></div>
         <div className={`backtest-chart-canvas ${drawingTool === "cursor" ? "drawing-cursor" : "drawing-active"}`} ref={chartHost} onClick={(event) => {
@@ -580,7 +599,7 @@ export default function BacktestingWorkspace() {
             {pendingDrawing && <circle cx={chartRef.current?.timeScale().timeToCoordinate(pendingDrawing.time as UTCTimestamp) ?? 0} cy={(seriesRef.current as typeof seriesRef.current & {priceToCoordinate?:(price:number)=>number|null})?.priceToCoordinate?.(pendingDrawing.price) ?? 0} r="5" fill={drawingColor} stroke="#111827" strokeWidth="2" />}
           </svg>
         </div>
-        <div className="backtest-chart-drawing-tools" aria-label="Chart drawing tools">
+        <div className="backtest-chart-drawing-tools" aria-label="Drawing style and edit controls">
           <span>DRAW</span>
           {([["cursor","↖ Cursor"],["trend","／ Trend"],["ray","↗ Ray"],["horizontal","— Horizontal"],["vertical","│ Vertical"],["rectangle","▭ Rectangle"]] as const).map(([tool,label]) => <button key={tool} type="button" className={drawingTool===tool?"active":""} aria-pressed={drawingTool===tool} onClick={() => {setDrawingTool(tool);setPendingDrawing(null);}}>{label}</button>)}
           <label className="drawing-color-control">Line <input aria-label="Drawing line colour" type="color" value={drawingColor} onChange={(event) => setDrawingColor(event.target.value)} /></label>
@@ -603,6 +622,7 @@ export default function BacktestingWorkspace() {
       <div className="backtest-trade-log"><div className="backtest-panel-heading"><div><strong>Trade log</strong><span>Unrealised trades remain open until a future visible candle reaches SL or TP.</span></div></div>{trades.length ? <div className="backtest-trade-table"><div className="backtest-trade-table-head"><span>Side</span><span>Entry</span><span>Stop</span><span>Target</span><span>Result</span></div>{trades.map((trade) => <div className="backtest-trade-table-row" key={trade.id}><span>{trade.side.toUpperCase()}</span><span>{trade.entry.toFixed(5)}</span><span>{trade.stop.toFixed(5)}</span><span>{trade.target.toFixed(5)}</span><span>{trade.exit === undefined ? "OPEN" : `${trade.result?.toUpperCase()} · ${(trade.pnl || 0).toFixed(2)}R`}</span></div>)}</div> : <p className="backtest-no-trades">No simulated trades yet. Advance the replay and place your first practice trade.</p>}</div>
       <p className="backtest-status" role="status">{status}</p>
       <p className="backtest-disclaimer">Educational simulation only. Bid/Ask execution is used when tick quotes are available; imported data quality, gaps, broker differences and slippage affect results. When one candle touches both stop and target, EDGE assumes the stop was hit first. No live orders are sent.</p>
+      </div>}
     </section>
   );
 }
