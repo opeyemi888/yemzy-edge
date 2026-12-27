@@ -406,7 +406,6 @@ export default function BacktestingWorkspace() {
   function finishDrawingMove(){drawingDragRef.current=null;}
   function startToolbarMove(event: ReactPointerEvent<HTMLSpanElement>) {
     const panel=chartHost.current?.parentElement; if(!panel)return;
-    const rect=panel.getBoundingClientRect();
     const current=floatingToolbarPosition || {left:Math.max(8,Math.min(chartSize.width-270,(selectedDrawingCoords?.x1??30)+12)),top:Math.max(42,Math.min(chartSize.height+42-54,42+(selectedDrawingCoords?.y1??30)+12))};
     toolbarDragRef.current={x:event.clientX,y:event.clientY,left:current.left,top:current.top};
     event.currentTarget.setPointerCapture(event.pointerId); event.preventDefault();
