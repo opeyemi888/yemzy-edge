@@ -252,3 +252,77 @@
  .backtest-market-instrument small,.backtest-history-available,.backtest-history-empty{font-size:9px}
  .backtest-market-footer{align-items:flex-start;flex-direction:column}
 }
+
+
+/* Full-screen chart terminal: portrait + landscape */
+.backtest-workspace-screen{
+  position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;gap:7px;
+  width:100vw;height:100vh;height:100dvh;max-width:none;margin:0;padding: max(7px,env(safe-area-inset-top)) max(7px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-left));
+  overflow:hidden;background:#0b1220;color:#e8eef7;
+}
+.backtest-workspace-screen .backtest-workspace-topbar{flex:none;margin:0;min-height:42px;padding:5px 8px;border:0;border-bottom:1px solid #263447;border-radius:0;background:#0e1928}
+.backtest-workspace-screen .backtest-workspace-topbar>div strong{font-size:13px}
+.backtest-workspace-screen .backtest-workspace-topbar>div span{font-size:8px}
+.backtest-workspace-screen .backtest-workspace-topbar>button{min-height:30px;padding:5px 9px;white-space:nowrap}
+.backtest-timeframe-bar{flex:none;display:flex;align-items:center;gap:4px;min-height:35px;padding:2px 4px;border-bottom:1px solid #263447;overflow-x:auto;scrollbar-width:none}
+.backtest-timeframe-bar::-webkit-scrollbar{display:none}
+.backtest-timeframe-bar>span{flex:none;margin-right:5px;color:#77869a;font-size:8px;font-weight:800;letter-spacing:.1em}
+.backtest-timeframe-bar button{flex:none;min-width:34px;min-height:28px;padding:0 8px;border:1px solid transparent;border-radius:5px;background:transparent;color:#a9b6c8;font-size:10px;font-weight:750}
+.backtest-timeframe-bar button.active{border-color:#5263bf;background:#28345b;color:#fff}
+.backtest-workspace-screen .backtest-chart-layout{position:relative;display:flex;flex:1 1 auto;min-height:0;margin:0;gap:0}
+.backtest-workspace-screen .backtest-chart-panel{display:flex;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;margin:0;border:1px solid #253449;border-radius:7px}
+.backtest-workspace-screen .backtest-chart-toolbar{flex:none;min-height:30px;padding:5px 9px}
+.backtest-workspace-screen .backtest-chart-toolbar strong{font-size:11px}
+.backtest-workspace-screen .backtest-chart-toolbar span{font-size:8px}
+.backtest-workspace-screen .backtest-chart-tools{gap:4px}
+.backtest-workspace-screen .backtest-chart-canvas{flex:1 1 auto;width:100%;height:auto;min-height:170px;overflow:hidden}
+.backtest-workspace-screen .backtest-chart-drawing-tools{flex:none;flex-wrap:nowrap;gap:5px;min-height:43px;padding:5px 7px;overflow-x:auto;scrollbar-width:thin}
+.backtest-workspace-screen .backtest-chart-drawing-tools>button{flex:none;min-height:30px;white-space:nowrap}
+.backtest-workspace-screen .backtest-chart-drawing-tools .drawing-color-control,.backtest-workspace-screen .backtest-chart-drawing-tools .drawing-width-control{flex:none;white-space:nowrap}
+.backtest-workspace-screen .backtest-chart-drawing-tools small{display:none}
+.backtest-workspace-screen .backtest-watchlist{position:absolute;z-index:20;top:5px;right:5px;bottom:5px;width:min(270px,76vw);max-height:none;min-height:0;box-shadow:0 10px 35px rgba(0,0,0,.45);background:#101c2c}
+.backtest-workspace-screen .backtest-fx-list{flex:1;max-height:none;overflow:auto}
+.backtest-workspace-screen .backtest-replay-controls{flex:none;gap:5px;padding:5px 6px;border-top:1px solid #253449}
+.backtest-workspace-screen .backtest-replay-controls button{min-height:31px;padding:0 9px;font-size:9px}
+.backtest-workspace-screen .backtest-replay-controls label{margin-left:auto;font-size:8px}
+.backtest-workspace-screen .backtest-progress{flex:none;gap:8px;padding:0 8px 5px;font-size:8px}
+.backtest-analysis-drawer{flex:none;max-height:34vh;overflow:auto;border:1px solid #26364a;border-radius:7px;background:#101b2a;color:#dce5f1}
+.backtest-analysis-drawer>summary{position:sticky;top:0;z-index:1;padding:9px 11px;background:#142235;color:#cbd6e5;font-size:10px;font-weight:750;cursor:pointer;list-style:none}
+.backtest-analysis-drawer>summary::-webkit-details-marker{display:none}
+.backtest-analysis-drawer>summary:after{content:"＋";float:right;color:#9daaff}
+.backtest-analysis-drawer[open]>summary:after{content:"−"}
+.backtest-analysis-drawer .backtest-lower-grid{padding:9px;gap:8px}
+.backtest-analysis-drawer .backtest-trade-log{margin:0 9px 9px}
+.backtest-workspace-screen>.backtest-status,.backtest-workspace-screen>.backtest-disclaimer{display:none}
+.backtest-workspace-screen .backtest-expand-chart{width:29px;height:28px}
+@media(max-width:680px){
+ .backtest-workspace-screen{gap:4px;padding:max(4px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))}
+ .backtest-workspace-screen .backtest-workspace-topbar{min-height:38px;gap:4px;padding:3px 4px}
+ .backtest-workspace-screen .backtest-workspace-topbar>button{font-size:8px;padding:5px 6px}
+ .backtest-timeframe-bar{min-height:33px;gap:2px;padding:1px}
+ .backtest-timeframe-bar button{min-width:31px;min-height:27px;padding:0 6px;font-size:9px}
+ .backtest-workspace-screen .backtest-chart-layout{display:flex;min-height:0}
+ .backtest-workspace-screen .backtest-chart-canvas{min-height:150px}
+ .backtest-workspace-screen .backtest-chart-drawing-tools{min-height:39px;padding:4px}
+ .backtest-workspace-screen .backtest-chart-drawing-tools button{min-height:29px;padding:0 7px}
+ .backtest-workspace-screen .backtest-replay-controls{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+ .backtest-workspace-screen .backtest-replay-controls button{flex:none;min-width:max-content;min-height:29px;padding:0 7px;font-size:8px}
+ .backtest-workspace-screen .backtest-replay-controls label{flex:none;margin-left:0}
+ .backtest-workspace-screen .backtest-replay-controls select{width:58px;min-height:27px}
+ .backtest-workspace-screen .backtest-progress{grid-template-columns:auto minmax(35px,1fr) auto;padding:0 4px 3px}
+ .backtest-analysis-drawer{max-height:31dvh}
+}
+@media(max-width:680px) and (orientation:landscape){
+ .backtest-workspace-screen{gap:3px}
+ .backtest-workspace-screen .backtest-workspace-topbar{min-height:32px}
+ .backtest-timeframe-bar{min-height:29px}
+ .backtest-workspace-screen .backtest-chart-toolbar{min-height:25px;padding:2px 7px}
+ .backtest-workspace-screen .backtest-chart-canvas{min-height:110px}
+ .backtest-workspace-screen .backtest-chart-drawing-tools{min-height:32px}
+ .backtest-workspace-screen .backtest-chart-drawing-tools button{min-height:25px}
+ .backtest-workspace-screen .backtest-replay-controls{padding:2px 4px}
+ .backtest-workspace-screen .backtest-replay-controls button{min-height:25px}
+ .backtest-workspace-screen .backtest-progress{padding-bottom:2px}
+ .backtest-analysis-drawer:not([open]){max-height:28px}
+ .backtest-workspace-screen .backtest-watchlist{width:190px}
+}
