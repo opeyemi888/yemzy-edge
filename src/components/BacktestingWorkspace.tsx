@@ -13,7 +13,7 @@ const FX_PAIRS = Object.values(FX_PAIR_GROUPS).flat();
 const MARKET_INSTRUMENTS: Record<string, string[]> = { Forex: FX_PAIRS, Crypto: ["BTC/USDT","ETH/USDT","BNB/USDT","SOL/USDT","XRP/USDT","ADA/USDT","DOGE/USDT","AVAX/USDT"], Metals: ["XAU/USD","XAG/USD","XPT/USD","XPD/USD"], Indices: ["US100","US500","US30","GER40","UK100","JP225","AUS200"], Stocks: ["AAPL","MSFT","NVDA","TSLA","AMZN","GOOGL","META","NFLX"] };
 /* Chart toolbar panels are intentionally overlaid so the chart keeps its height. */
 type ChartTool = "cursor" | "trend" | "ray" | "horizontal" | "vertical" | "rectangle" | "circle" | "triangle" | "long-position" | "short-position";
-type ChartDrawing = { id: string; kind: "trend" | "ray" | "horizontal" | "vertical" | "rectangle" | "circle" | "triangle"; time1: number; price1: number; time2: number; price2: number; nx1?: number; ny1?: number; nx2?: number; ny2?: number; color: string; fill: string; lineWidth: number };
+type ChartDrawing = { id: string; kind: "trend" | "ray" | "horizontal" | "vertical" | "rectangle" | "circle" | "triangle" | "long-position" | "short-position"; time1: number; price1: number; time2: number; price2: number; nx1?: number; ny1?: number; nx2?: number; ny2?: number; nyTarget?: number; nyStop?: number; color: string; fill: string; lineWidth: number };
 type ChartToolDefinition = { id: ChartTool; label: string };
 type ChartToolCategory = { id: string; label: string; tools: ChartToolDefinition[] };
 const TOOL_CATEGORIES: ChartToolCategory[] = [{ id: "cursor", label: "Cursor", tools: [{ id: "cursor", label: "Cursor" }] }, { id: "trend", label: "Trend line", tools: [{ id: "trend", label: "Trend line" }, { id: "horizontal", label: "Horizontal line" }, { id: "ray", label: "Ray" }, { id: "vertical", label: "Vertical line" }] }, { id: "shapes", label: "Shapes", tools: [{ id: "rectangle", label: "Rectangle" }, { id: "circle", label: "Circle" }, { id: "triangle", label: "Triangle" }] }, { id: "positions", label: "Positions", tools: [{ id: "long-position", label: "Long position" }, { id: "short-position", label: "Short position" }] }];
@@ -401,6 +401,8 @@ export default function BacktestingWorkspace() {
       ...item,
       nx1:Math.max(0,Math.min(1,p.x1/w+dx)), ny1:Math.max(0,Math.min(1,p.y1/h+dy)),
       nx2:Math.max(0,Math.min(1,p.x2/w+dx)), ny2:Math.max(0,Math.min(1,p.y2/h+dy)),
+      ...(item.nyTarget!==undefined?{nyTarget:Math.max(0,Math.min(1,item.nyTarget+dy))}:{}),
+      ...(item.nyStop!==undefined?{nyStop:Math.max(0,Math.min(1,item.nyStop+dy))}:{}),
     }));
   }
   function finishDrawingMove(){drawingDragRef.current=null;}
@@ -529,15 +531,15 @@ export default function BacktestingWorkspace() {
       setTrades((previous) => [...previous, trade]);
       setStatus(`${positionSide.toUpperCase()} practice position placed. Green = target; red = stop-loss. Resume replay to follow its outcome.`);
     } else {
-      const entryY = start.ny ?? 0.5, distance = Math.max(0.012, Math.abs((end.ny ?? entryY) - entryY));
-      const targetY = positionSide === "long" ? entryY - distance : entryY + distance;
-      const stopY = positionSide === "long" ? entryY + distance : entryY - distance;
-      const base = { time1: 0, price1: 0, time2: 0, price2: 0, nx1: start.nx ?? 0, nx2: 1, lineWidth: 1 };
-      setDrawings(items => [...items,
-        { ...base, id: `target-${Date.now()}`, kind: "rectangle", ny1: Math.max(0,targetY), ny2: Math.min(1,entryY), color: "#22b58c", fill: "#22b58c" },
-        { ...base, id: `stop-${Date.now()}`, kind: "rectangle", ny1: Math.max(0,entryY), ny2: Math.min(1,stopY), color: "#ef6475", fill: "#ef6475" }
-      ]);
-      setStatus("Position zones drawn visually. Import historical candles to attach real entry, stop and target prices for replay.");
+      const entryY=start.ny??0.5;
+      const distance=Math.max(0.012,Math.abs((end.ny??entryY)-entryY));
+      const targetY=positionSide==="long"?entryY-distance:entryY+distance;
+      const stopY=positionSide==="long"?entryY+distance:entryY-distance;
+      const id=`position-${Date.now()}`;
+      const position:ChartDrawing={id,kind:positionSide==="long"?"long-position":"short-position",time1:0,price1:0,time2:0,price2:0,nx1:start.nx??0.2,nx2:Math.max((start.nx??0.2)+0.08,end.nx??0.8),ny1:entryY,ny2:entryY,nyTarget:Math.max(0,Math.min(1,targetY)),nyStop:Math.max(0,Math.min(1,stopY)),color:"#d7dfeb",fill:"#22b58c",lineWidth:1};
+      setDrawings(items=>[...items,position]);
+      setSelectedDrawingId(id);setFloatingToolbarPosition(null);
+      setStatus(`${positionSide.toUpperCase()} position created as one connected object. Drag the object to move all levels together.`);
     }
     setDrawingTool("cursor"); setToolCategory("cursor"); setPositionPreview(null);
   }
@@ -650,6 +652,23 @@ export default function BacktestingWorkspace() {
               if (!p) return null;
               const common = { stroke: drawing.color, strokeWidth: drawing.lineWidth, vectorEffect: "non-scaling-stroke" as const };
               const selectProps = { onPointerDown: (event: ReactPointerEvent<SVGElement>) => selectDrawing(event, drawing), pointerEvents: "all" as const, style: { cursor: "pointer" } };
+              if (drawing.kind === "long-position" || drawing.kind === "short-position") {
+                const targetY=(drawing.nyTarget??p.y1/chartSize.height)*chartSize.height;
+                const stopY=(drawing.nyStop??p.y2/chartSize.height)*chartSize.height;
+                const left=Math.min(p.x1,p.x2),right=Math.max(left+36,p.x2);
+                const long=drawing.kind==="long-position";
+                const profitTop=Math.min(targetY,p.y1),profitHeight=Math.max(1,Math.abs(p.y1-targetY));
+                const riskTop=Math.min(p.y1,stopY),riskHeight=Math.max(1,Math.abs(stopY-p.y1));
+                return <g key={drawing.id} {...selectProps}>
+                  <rect x={left} y={profitTop} width={right-left} height={profitHeight} fill="#22b58c" fillOpacity=".18" stroke="#22b58c" strokeOpacity=".8"/>
+                  <rect x={left} y={riskTop} width={right-left} height={riskHeight} fill="#ef6475" fillOpacity=".18" stroke="#ef6475" strokeOpacity=".8"/>
+                  <line x1={left} y1={p.y1} x2={right} y2={p.y1} stroke="#e5eaf2" strokeWidth="1.5" strokeDasharray="4 2"/>
+                  <text x={left+7} y={Math.max(12,profitTop+13)} fill="#49d6a9" fontSize="10">{long?"LONG":"SHORT"} · TAKE PROFIT</text>
+                  <text x={left+7} y={Math.max(12,riskTop+13)} fill="#ff8794" fontSize="10">STOP LOSS</text>
+                  <circle cx={right} cy={p.y1} r="4" fill="#e5eaf2" stroke="#111827"/>
+                  {selectedDrawingId===drawing.id&&<><circle cx={left} cy={targetY} r="5" fill="#22b58c" stroke="#fff"/><circle cx={left} cy={stopY} r="5" fill="#ef6475" stroke="#fff"/></>}
+                </g>;
+              }
               if (drawing.kind === "horizontal") return <line key={drawing.id} x1={0} y1={p.y1} x2={chartSize.width} y2={p.y1} {...common} {...selectProps} />;
               if (drawing.kind === "vertical") return <line key={drawing.id} x1={p.x1} y1={0} x2={p.x1} y2={chartSize.height} {...common} {...selectProps} />;
               if (drawing.kind === "rectangle") return <rect key={drawing.id} x={Math.min(p.x1,p.x2)} y={Math.min(p.y1,p.y2)} width={Math.max(1,Math.abs(p.x2-p.x1))} height={Math.max(1,Math.abs(p.y2-p.y1))} stroke={drawing.color} strokeWidth={drawing.lineWidth} fill={drawing.fill} fillOpacity={0.18} vectorEffect="non-scaling-stroke" {...selectProps} />;
@@ -703,7 +722,7 @@ export default function BacktestingWorkspace() {
         {selectedDrawingId && selectedDrawing && <div className="backtest-tool-edit-controls backtest-floating-drawing-toolbar" role="toolbar" aria-label="Selected drawing settings" style={floatingToolbarPosition || { left: Math.max(8, Math.min(chartSize.width - 270, (selectedDrawingCoords?.x1 ?? 30) + 12)), top: Math.max(42, Math.min(chartSize.height + 42 - 54, 42 + (selectedDrawingCoords?.y1 ?? 30) + 12)) }}>
           <span className="drawing-edit-title" onPointerDown={startToolbarMove} onPointerMove={moveToolbar} onPointerUp={()=>{toolbarDragRef.current=null;}} style={{cursor:"grab",touchAction:"none"}} title="Drag to move toolbar">⠿ {selectedDrawing.kind}</span>
           <label>Line <input aria-label="Drawing line colour" type="color" value={drawingColor} onChange={(event)=>{setDrawingColor(event.target.value);setDrawings((items)=>items.map((item)=>item.id===selectedDrawingId?{...item,color:event.target.value}:item));}}/></label>
-          {selectedDrawing.kind !== "horizontal" && selectedDrawing.kind !== "vertical" && <label>Fill <input aria-label="Drawing fill colour" type="color" value={drawingFill} onChange={(event)=>{setDrawingFill(event.target.value);setDrawings((items)=>items.map((item)=>item.id===selectedDrawingId?{...item,fill:event.target.value}:item));}}/></label>}
+          {selectedDrawing.kind !== "horizontal" && selectedDrawing.kind !== "vertical" && selectedDrawing.kind !== "long-position" && selectedDrawing.kind !== "short-position" && <label>Fill <input aria-label="Drawing fill colour" type="color" value={drawingFill} onChange={(event)=>{setDrawingFill(event.target.value);setDrawings((items)=>items.map((item)=>item.id===selectedDrawingId?{...item,fill:event.target.value}:item));}}/></label>}
           <label>Width <select aria-label="Drawing line width" value={drawingWidth} onChange={(event)=>{setDrawingWidth(Number(event.target.value));setDrawings((items)=>items.map((item)=>item.id===selectedDrawingId?{...item,lineWidth:Number(event.target.value)}:item));}}><option value={1}>1px</option><option value={2}>2px</option><option value={3}>3px</option><option value={4}>4px</option></select></label>
           <button type="button" onClick={()=>{setDrawings((items)=>items.filter((item)=>item.id!==selectedDrawingId));setSelectedDrawingId("");setFloatingToolbarPosition(null);}}>Delete</button>
           <button type="button" onClick={()=>{setSelectedDrawingId("");setFloatingToolbarPosition(null);}}>Done</button>
