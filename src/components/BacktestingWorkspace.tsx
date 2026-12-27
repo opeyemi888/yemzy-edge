@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { CandlestickSeries, ColorType, createChart, type IChartApi, type UTCTimestamp } from "lightweight-charts";
 import "./BacktestingWorkspace.css";
 
@@ -382,7 +382,7 @@ export default function BacktestingWorkspace() {
   void chartRevision;
   const selectedDrawing = drawings.find((item) => item.id === selectedDrawingId);
   const selectedDrawingCoords = selectedDrawing ? drawingPixel(selectedDrawing) : null;
-  function selectDrawing(event: React.PointerEvent<SVGElement>, drawing: ChartDrawing) {
+  function selectDrawing(event: ReactPointerEvent<SVGElement>, drawing: ChartDrawing) {
     event.stopPropagation();
     setSelectedDrawingId(drawing.id);
     setDrawingColor(drawing.color); setDrawingFill(drawing.fill); setDrawingWidth(drawing.lineWidth);
@@ -392,7 +392,7 @@ export default function BacktestingWorkspace() {
     drawingDragRef.current = { id:drawing.id, mode:"move", startX:event.clientX, startY:event.clientY, original:drawing, startPixels:pixels };
     event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
   }
-  function moveSelectedDrawing(event: React.PointerEvent<SVGSVGElement>) {
+  function moveSelectedDrawing(event: ReactPointerEvent<SVGSVGElement>) {
     const drag=drawingDragRef.current; if(!drag) return;
     const rect=chartHost.current?.getBoundingClientRect(); if(!rect) return;
     const dx=(event.clientX-drag.startX)/rect.width, dy=(event.clientY-drag.startY)/rect.height;
@@ -404,7 +404,7 @@ export default function BacktestingWorkspace() {
     }));
   }
   function finishDrawingMove(){drawingDragRef.current=null;}
-  function startToolbarMove(event: React.PointerEvent<HTMLSpanElement>) {
+  function startToolbarMove(event: ReactPointerEvent<HTMLSpanElement>) {
     const panel=chartHost.current?.parentElement; if(!panel)return;
     const rect=panel.getBoundingClientRect();
     const current=floatingToolbarPosition || {left:Math.max(8,Math.min(chartSize.width-270,(selectedDrawingCoords?.x1??30)+12)),top:Math.max(42,Math.min(chartSize.height+42-54,42+(selectedDrawingCoords?.y1??30)+12))};
@@ -650,7 +650,7 @@ export default function BacktestingWorkspace() {
               const p = drawingPixel(drawing);
               if (!p) return null;
               const common = { stroke: drawing.color, strokeWidth: drawing.lineWidth, vectorEffect: "non-scaling-stroke" as const };
-              const selectProps = { onPointerDown: (event: { stopPropagation: () => void }) => selectDrawing(event, drawing), pointerEvents: "all" as const, style: { cursor: "pointer" } };
+              const selectProps = { onPointerDown: (event: ReactPointerEvent<SVGElement>) => selectDrawing(event, drawing), pointerEvents: "all" as const, style: { cursor: "pointer" } };
               if (drawing.kind === "horizontal") return <line key={drawing.id} x1={0} y1={p.y1} x2={chartSize.width} y2={p.y1} {...common} {...selectProps} />;
               if (drawing.kind === "vertical") return <line key={drawing.id} x1={p.x1} y1={0} x2={p.x1} y2={chartSize.height} {...common} {...selectProps} />;
               if (drawing.kind === "rectangle") return <rect key={drawing.id} x={Math.min(p.x1,p.x2)} y={Math.min(p.y1,p.y2)} width={Math.max(1,Math.abs(p.x2-p.x1))} height={Math.max(1,Math.abs(p.y2-p.y1))} stroke={drawing.color} strokeWidth={drawing.lineWidth} fill={drawing.fill} fillOpacity={0.18} vectorEffect="non-scaling-stroke" {...selectProps} />;
