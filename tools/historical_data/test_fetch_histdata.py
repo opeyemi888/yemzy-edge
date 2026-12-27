@@ -1,10 +1,11 @@
+import json
 import tempfile
 import unittest
 from datetime import date, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
-from fetch_histdata import month_ranges, write_ticks_csv
+from fetch_histdata import completed_month, month_ranges, write_ticks_csv
 
 
 class HistDataFetchAdapterTests(unittest.TestCase):
@@ -25,7 +26,26 @@ class HistDataFetchAdapterTests(unittest.TestCase):
                 SimpleNamespace(datetime=datetime(2000, 5, 30, 0, 0, 0, 123000), bid=1.1, ask=1.1005),
             ]
             self.assertEqual(write_ticks_csv(rows, path), 1)
-            self.assertEqual(path.read_text(), "20000530 000000123,1.1,1.1005,0\n")
+            self.assertEqual(path.read_text(), "20000530 000000123,1.1,1.1005,0\\n")
+
+    def test_completed_month_requires_matching_manifest_and_data_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "EURUSD" / "2000-05"
+            folder.mkdir(parents=True)
+            data = folder / "EURUSD_1m_bid-ask.jsonl.gz"
+            data.write_bytes(b"compressed-candles")
+            manifest = {
+                "symbol": "EURUSD",
+                "providerPeriod": "2000-05",
+                "sourceLicenseStatus": "PERSONAL_PRIVATE_ONLY_NOT_FOR_EDGE_DISTRIBUTION",
+                "dataFile": data.name,
+                "inputRows": 42,
+                "candleCount": 12,
+            }
+            (folder / "EURUSD_manifest.json").write_text(json.dumps(manifest))
+            self.assertEqual(completed_month(root, "EURUSD", "2000-05")["status"], "already_complete")
+            self.assertIsNone(completed_month(root, "GBPUSD", "2000-05"))
 
 
 if __name__ == "__main__":
