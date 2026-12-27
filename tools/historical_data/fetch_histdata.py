@@ -68,7 +68,7 @@ def write_ticks_csv(rows: Iterable, path: Path) -> int:
             if not isinstance(stamp, datetime):
                 raise ValueError("provider returned a non-datetime tick timestamp")
             stamp_text = stamp.strftime("%Y%m%d %H%M%S") + f"{stamp.microsecond // 1000:03d}"
-            handle.write(f"{stamp_text},{float(row.bid):.10g},{float(row.ask):.10g},0\\n")
+            handle.write(f"{stamp_text},{float(row.bid):.10g},{float(row.ask):.10g},0\n")
             count += 1
     return count
 
@@ -154,7 +154,7 @@ def fetch_range(symbol: str, start: date, end: date, output: Path, resume: bool 
             manifest["providerPeriod"] = label
             manifest["providerFetchMethod"] = "histdata-fetcher community client; sequential monthly request"
             (month_output / f"{symbol}_manifest.json").write_text(
-                json.dumps(manifest, indent=2) + "\\n", encoding="utf-8"
+                json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
             )
             summaries.append({
                 "month": label, "status": "ingested",
@@ -202,7 +202,7 @@ def main() -> int:
             failed = True
     report = {"provider": "HistData.com", "mode": "personal-private-only", "startDateMode": "per-instrument earliest-month list" if not args.start_date else "manual override", "endDate": args.end_date.isoformat(), "symbols": all_results}
     args.output.mkdir(parents=True, exist_ok=True)
-    (args.output / "download_report.json").write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+    (args.output / "download_report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))
     return 1 if failed else 0
 
