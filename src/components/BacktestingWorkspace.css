@@ -139,3 +139,79 @@
 .backtest-chart-drawing-tools select{max-width:64px;min-height:24px;padding:0 4px;border:1px solid #344256;border-radius:4px;background:#1b293b;color:#dbe4ef;font-size:8px}
 @media(max-width:680px){.backtest-watchlist{max-height:260px;min-height:0}.backtest-fx-groups{flex-wrap:nowrap;overflow-x:auto}.backtest-fx-groups button{white-space:nowrap}.backtest-fx-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 5px;max-height:170px}.backtest-fx-list .backtest-watchlist-item{min-width:0}.backtest-fx-footnote{font-size:8px}.backtest-chart-drawing-tools{gap:5px;padding:8px}.backtest-chart-drawing-tools button{min-height:32px;padding:0 7px;font-size:8px}}
 @media(max-width:680px) and (orientation:landscape){.backtest-watchlist{max-height:calc(100vh - 100px);min-height:0}.backtest-fx-list{display:block;max-height:none}.backtest-fx-list .backtest-watchlist-item{width:100%}}
+
+
+/* Market-first Backtesting experience */
+.backtest-market-home{max-width:1180px;margin:22px auto 30px;padding:clamp(16px,3vw,30px);border:1px solid #26364a;border-radius:16px;background:linear-gradient(145deg,#111d2d,#0d1725);color:#e8eef7}
+.backtest-market-home-top{display:flex;justify-content:space-between;align-items:flex-start;gap:18px}
+.backtest-market-home-top h2{margin:7px 0 5px;color:#f5f7fb;font:750 clamp(24px,4vw,34px) Manrope,sans-serif}
+.backtest-market-home-top p{margin:0;color:#8fa0b5;font-size:13px}
+.backtest-market-search{display:flex;align-items:center;gap:10px;max-width:560px;margin:25px 0 13px;padding:0 14px;border:1px solid #34445b;border-radius:9px;background:#172538;color:#aebbd0}
+.backtest-market-search span{font-size:21px}
+.backtest-market-search input{width:100%;min-height:46px;border:0;outline:0;background:transparent;color:#f2f5fb;font-size:13px}
+.backtest-market-groups{display:flex;gap:7px;overflow-x:auto;padding:2px 0 14px}
+.backtest-market-groups button{flex:none;padding:9px 12px;border:1px solid #2c3c51;border-radius:7px;background:#172538;color:#9eacc0;font-size:11px;cursor:pointer}
+.backtest-market-groups button.active{border-color:#6977df;background:#303963;color:#fff}
+.backtest-market-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:9px}
+.backtest-market-card{display:grid;gap:8px;min-width:0;padding:15px;text-align:left;border:1px solid #2a394d;border-radius:9px;background:#152336;color:#e9eef8;cursor:pointer;transition:border-color .15s,transform .15s}
+.backtest-market-card:hover{border-color:#7884e8;transform:translateY(-1px)}
+.backtest-market-symbol{font-size:15px;font-weight:800;letter-spacing:.02em}
+.backtest-market-meta{color:#8c9cb1;font-size:10px}
+.backtest-market-open{color:#aeb8ff;font-size:10px;font-weight:750}
+.backtest-market-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:20px;padding-top:14px;border-top:1px solid #29384c;color:#7f90a6;font-size:10px}
+.backtest-market-footer button,.backtest-library-actions button{padding:9px 12px;border:1px solid #3c4b63;border-radius:7px;background:#1a2a3e;color:#d8e1ee;font-size:10px;font-weight:700;cursor:pointer}
+.backtest-workspace-topbar{display:flex;align-items:center;gap:10px;margin:14px 0;padding:9px 11px;border:1px solid #29394e;border-radius:9px;background:#111c2b;color:#e9eff8}
+.backtest-workspace-topbar>div{display:grid;gap:3px;min-width:0;flex:1}
+.backtest-workspace-topbar>div strong{font-size:14px}
+.backtest-workspace-topbar>div span{color:#8798ad;font-size:9px}
+.backtest-workspace-topbar>button{flex:none;padding:8px 10px;border:1px solid #35465d;border-radius:6px;background:#1a293d;color:#dbe5f2;font-size:10px;font-weight:700;cursor:pointer}
+.backtest-workspace-screen .backtest-chart-layout{display:grid;grid-template-columns:42px minmax(0,1fr) 224px;gap:8px;align-items:stretch;margin-bottom:14px}
+.backtest-workspace-screen .backtest-chart-tool-rail{grid-column:1;grid-row:1;display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 4px;border:1px solid #29394e;border-radius:9px;background:#111c2b}
+.backtest-chart-tool-rail button{width:32px;height:34px;border:1px solid transparent;border-radius:6px;background:transparent;color:#b7c4d5;font-size:17px;cursor:pointer}
+.backtest-chart-tool-rail button.active{border-color:#6874d9;background:#30365e;color:#fff}
+.backtest-workspace-screen .backtest-chart-panel{grid-column:2;grid-row:1;min-width:0}
+.backtest-workspace-screen .backtest-watchlist{grid-column:3;grid-row:1;max-height:720px;min-height:420px}
+.backtest-workspace-screen .backtest-chart-drawing-tools{gap:6px;padding:8px}
+.backtest-workspace-screen .backtest-chart-drawing-tools>span{display:none}
+.backtest-workspace-screen .backtest-chart-drawing-tools>button[aria-pressed]{display:none}
+.backtest-workspace-screen .backtest-chart-canvas{height:clamp(390px,58vh,680px);min-height:320px}
+.backtest-workspace-screen .backtest-chart-toolbar{min-height:54px}
+.backtest-inline-library{margin:10px 0}
+.backtest-library-actions{display:flex;justify-content:flex-end;margin-top:12px}
+.backtest-workspace-screen .backtest-lower-grid{margin-top:14px}
+@media(max-width:850px){
+ .backtest-workspace-screen .backtest-chart-layout{grid-template-columns:38px minmax(0,1fr) 180px;gap:6px}
+ .backtest-workspace-screen .backtest-watchlist{padding:8px 6px}
+ .backtest-workspace-screen .backtest-fx-groups{flex-wrap:wrap}
+ .backtest-workspace-screen .backtest-fx-groups button{font-size:7px;padding:5px}
+ .backtest-workspace-screen .backtest-chart-tools label{display:none}
+}
+@media(max-width:680px){
+ .backtest-market-home{margin:12px 0;padding:15px;border-radius:11px}
+ .backtest-market-home-top .backtest-local-badge{display:none}
+ .backtest-market-home-top p{font-size:11px}
+ .backtest-market-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .backtest-market-card{padding:12px 10px}
+ .backtest-market-symbol{font-size:13px}
+ .backtest-market-footer{align-items:flex-start;flex-direction:column}
+ .backtest-workspace-topbar{gap:5px;padding:7px}
+ .backtest-workspace-topbar>button{padding:8px 7px;font-size:9px}
+ .backtest-workspace-screen .backtest-chart-layout{grid-template-columns:34px minmax(0,1fr);gap:5px}
+ .backtest-workspace-screen .backtest-chart-tool-rail{grid-column:1;grid-row:1;position:sticky;top:8px;align-self:start}
+ .backtest-workspace-screen .backtest-chart-panel{grid-column:2;grid-row:1}
+ .backtest-workspace-screen .backtest-watchlist{grid-column:1/-1;grid-row:2;max-height:190px;min-height:0}
+ .backtest-workspace-screen .backtest-fx-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-height:110px}
+ .backtest-workspace-screen .backtest-fx-list .backtest-watchlist-item{min-width:0;padding:7px 5px}
+ .backtest-workspace-screen .backtest-chart-canvas{height:clamp(320px,57vh,520px);min-height:280px}
+ .backtest-workspace-screen .backtest-chart-drawing-tools{grid-column:1/-1;display:flex;flex-wrap:wrap}
+ .backtest-workspace-screen .backtest-chart-drawing-tools small{font-size:8px}
+}
+@media(max-width:680px) and (orientation:landscape){
+ .backtest-workspace-screen .backtest-chart-layout{grid-template-columns:34px minmax(0,1fr) 150px}
+ .backtest-workspace-screen .backtest-chart-tool-rail{grid-column:1;grid-row:1}
+ .backtest-workspace-screen .backtest-chart-panel{grid-column:2;grid-row:1}
+ .backtest-workspace-screen .backtest-watchlist{grid-column:3;grid-row:1;max-height:calc(100vh - 130px);overflow-y:auto}
+ .backtest-workspace-screen .backtest-chart-canvas{height:calc(100vh - 245px);min-height:220px}
+ .backtest-workspace-screen .backtest-fx-list{display:block;max-height:none}
+ .backtest-workspace-screen .backtest-fx-list .backtest-watchlist-item{width:100%}
+}
