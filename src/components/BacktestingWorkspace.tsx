@@ -560,7 +560,12 @@ export default function BacktestingWorkspace() {
         <div className="backtest-chart-panel">
         <div className="backtest-chart-toolbar"><div><strong>{selectedDataset?.symbol || selectedSymbol}</strong><span>{timeframe} · {current ? formatDate(current.time) : "No replay loaded"}</span></div><button type="button" className="backtest-expand-chart" onClick={() => { const target = chartHost.current?.parentElement; if (target && !document.fullscreenElement) void target.requestFullscreen?.(); else if (document.fullscreenElement) void document.exitFullscreen?.(); }} aria-label="Expand chart">⛶</button></div>
         <div className={`backtest-chart-canvas ${drawingTool === "cursor" ? "drawing-cursor" : "drawing-active"}`} ref={chartHost} onPointerDown={(event) => {
-          if (drawingTool === "cursor" || drawingTool === "long-position" || drawingTool === "short-position") return;
+          if (drawingTool === "cursor") return;
+          if (drawingTool === "long-position" || drawingTool === "short-position") {
+            const start = pointAt(event.clientX, event.clientY);
+            if (start) { positionDragRef.current = start; setPositionPreview({ start, end: start, side: drawingTool === "long-position" ? "long" : "short" }); event.currentTarget.setPointerCapture(event.pointerId); }
+            return;
+          }
           const point = pointAt(event.clientX, event.clientY);
           if (!point) return;
           const makeDrawing = (kind: ChartDrawing["kind"], first: {time:number;price:number}, second: {time:number;price:number}): ChartDrawing => ({
@@ -621,7 +626,7 @@ export default function BacktestingWorkspace() {
               return <line key={drawing.id} x1={p.x1} y1={p.y1} x2={p.x2} y2={p.y2} {...common} />;
             })}
             {pendingDrawing && <circle cx={chartRef.current?.timeScale().timeToCoordinate(pendingDrawing.time as UTCTimestamp) ?? 0} cy={(seriesRef.current as typeof seriesRef.current & {priceToCoordinate?:(price:number)=>number|null})?.priceToCoordinate?.(pendingDrawing.price) ?? 0} r="5" fill={drawingColor} stroke="#111827" strokeWidth="2" />}
-            {positionPreview && (() => { const y0=(seriesRef.current as typeof seriesRef.current & {priceToCoordinate?:(price:number)=>number|null})?.priceToCoordinate?.(positionPreview.start.price); const y1=(seriesRef.current as typeof seriesRef.current & {priceToCoordinate?:(price:number)=>number|null})?.priceToCoordinate?.(positionPreview.end.price); const x=chartRef.current?.timeScale().timeToCoordinate(positionPreview.start.time as UTCTimestamp) ?? 0; if(y0===null||y0===undefined||y1===null||y1===undefined)return null; return <g><rect x={x} y={Math.min(y0,y1)} width={Math.max(1,chartSize.width-x)} height={Math.abs(y0-y1)} fill="#22b58c" fillOpacity=".16" stroke="#22b58c" strokeDasharray="4 3"/><rect x={x} y={Math.min(y0,y1)} width={Math.max(1,chartSize.width-x)} height={Math.abs(y0-y1)} fill="#ef6475" fillOpacity=".16" stroke="#ef6475" strokeDasharray="4 3" transform={positionPreview.side==="short"?"translate(0 0)":undefined}/></g>; })()}
+            {positionPreview && (() => { const y0=(seriesRef.current as typeof seriesRef.current & {priceToCoordinate?:(price:number)=>number|null})?.priceToCoordinate?.(positionPreview.start.price); const y1=(seriesRef.current as typeof seriesRef.current & {priceToCoordinate?:(price:number)=>number|null})?.priceToCoordinate?.(positionPreview.end.price); const x=chartRef.current?.timeScale().timeToCoordinate(positionPreview.start.time as UTCTimestamp) ?? 0; if(y0===null||y0===undefined||y1===null||y1===undefined)return null; const distance=Math.abs(y1-y0); const targetY=positionPreview.side==="long"?y0-distance:y0+distance; const stopY=positionPreview.side==="long"?y0+distance:y0-distance; return <g><rect x={x} y={Math.min(y0,targetY)} width={Math.max(1,chartSize.width-x)} height={Math.abs(y0-targetY)} fill="#22b58c" fillOpacity=".16" stroke="#22b58c" strokeDasharray="4 3"/><rect x={x} y={Math.min(y0,stopY)} width={Math.max(1,chartSize.width-x)} height={Math.abs(y0-stopY)} fill="#ef6475" fillOpacity=".16" stroke="#ef6475" strokeDasharray="4 3"/></g>; })()}
           </svg>
         </div>
         <div className="backtest-chart-drawing-tools" aria-label="Chart drawing tools">
