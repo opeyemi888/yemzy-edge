@@ -332,3 +332,53 @@
 .backtest-data-panel-overlay .backtest-panel-heading strong{color:#f3f6fb}
 .backtest-data-panel-overlay .backtest-panel-heading span{color:#9aa9bc}
 .backtest-data-panel-overlay .backtest-dataset-row select,.backtest-data-panel-overlay .backtest-dataset-row input{background:#182334;color:#edf3fb;border-color:#344256}
+
+
+/* Dedicated instrument chart: no watchlist inside the selected-symbol workspace */
+.backtest-workspace-screen .backtest-chart-layout{display:flex;flex:1 1 auto;min-height:0;margin:0;gap:0}
+.backtest-workspace-screen .backtest-chart-panel{display:flex;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;margin:0;border:0;border-radius:0;background:#0b1220}
+.backtest-workspace-screen .backtest-chart-canvas{flex:1 1 auto;min-height:120px;height:auto}
+.backtest-workspace-screen .backtest-chart-drawing-tools{flex:none;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+.backtest-workspace-screen .backtest-replay-controls{flex:none}
+.backtest-workspace-screen .backtest-progress{flex:none}
+.backtest-timeframe-bottom{border-top:1px solid #263447;border-bottom:0}
+.backtest-tools-toggle{flex:none;min-height:34px;padding:0 13px;border:1px solid #34465d;border-radius:7px;background:#17263a;color:#e4ebf5;font-size:10px;font-weight:800;letter-spacing:.02em;cursor:pointer}
+.backtest-tools-toggle[aria-expanded="true"]{border-color:#6675dc;background:#282f55}
+.backtest-tool-drawer{flex:none;display:grid;grid-template-columns:minmax(210px,1.15fr) minmax(180px,.8fr) minmax(220px,1fr);gap:9px;max-height:30dvh;overflow:auto;padding:10px;border:1px solid #2a3b51;border-radius:8px;background:#101c2c;color:#e7edf6}
+.backtest-tool-drawer .backtest-order-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-content:start}
+.backtest-tool-heading{grid-column:1/-1;display:grid;gap:3px}
+.backtest-tool-heading strong,.backtest-tool-summary>div strong{color:#f4f7fb;font-size:11px}
+.backtest-tool-heading span,.backtest-tool-summary>div span,.backtest-tool-trades>span{color:#8293a9;font-size:9px}
+.backtest-tool-drawer .backtest-side-switch{grid-column:1/-1;display:flex;gap:5px}
+.backtest-tool-drawer .backtest-side-switch button,.backtest-tool-drawer .backtest-open-trade,.backtest-tool-drawer .backtest-save-session{min-height:30px;padding:5px 9px;border:1px solid #34465d;border-radius:6px;background:#1a2a40;color:#dbe5f2;font-size:9px;font-weight:750}
+.backtest-tool-drawer .backtest-side-switch button.active{border-color:#6675dc;background:#343b69;color:#fff}
+.backtest-tool-drawer .backtest-order-form label,.backtest-tool-summary label{display:grid;gap:4px;color:#aebbd0;font-size:9px;font-weight:700}
+.backtest-tool-drawer input{width:100%;min-width:0;min-height:29px;padding:4px 7px;border:1px solid #34465d;border-radius:5px;background:#0b1625;color:#f2f5fb;font-size:10px}
+.backtest-tool-drawer .backtest-open-trade{grid-column:1/-1;border-color:#167c68;background:#116b5a;color:#fff}
+.backtest-tool-drawer .backtest-open-trade:disabled{opacity:.4}
+.backtest-tool-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;align-content:start}
+.backtest-tool-summary>div{display:grid;gap:4px;padding:8px;border:1px solid #2a3a50;border-radius:6px;background:#142337}
+.backtest-tool-summary label{grid-column:1/-1}
+.backtest-tool-summary .backtest-save-session{grid-column:1/-1}
+.backtest-tool-summary small{grid-column:1/-1;color:#6ed0ad;font-size:9px}
+.backtest-tool-trades{display:grid;align-content:start;gap:7px;min-width:0}
+.backtest-tool-trades>strong{color:#eaf0f8;font-size:10px}
+.backtest-tool-trade-row{display:flex;flex-wrap:wrap;gap:6px;padding:7px;border:1px solid #293a50;border-radius:6px;background:#142337;color:#b9c6d7;font-size:8px}
+.backtest-tool-trade-row span:first-child{color:#fff;font-weight:800}
+@media(max-width:680px){
+ .backtest-workspace-screen .backtest-chart-layout{min-height:0}
+ .backtest-workspace-screen .backtest-chart-panel{min-height:0}
+ .backtest-workspace-screen .backtest-chart-canvas{min-height:95px}
+ .backtest-workspace-screen .backtest-chart-drawing-tools{min-height:37px}
+ .backtest-workspace-screen .backtest-chart-drawing-tools small{display:none}
+ .backtest-timeframe-bottom{min-height:31px}
+ .backtest-tools-toggle{min-height:31px;width:100%}
+ .backtest-tool-drawer{grid-template-columns:minmax(0,1fr);gap:8px;max-height:34dvh;padding:8px}
+ .backtest-tool-drawer .backtest-order-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .backtest-tool-heading{grid-column:1/-1}
+ .backtest-tool-drawer .backtest-side-switch,.backtest-tool-drawer .backtest-open-trade{grid-column:1/-1}
+}
+@media(max-width:680px) and (orientation:landscape){
+ .backtest-workspace-screen .backtest-chart-canvas{min-height:75px}
+ .backtest-tool-drawer{max-height:40dvh;grid-template-columns:minmax(190px,1fr) minmax(150px,.8fr) minmax(180px,1fr)}
+}
