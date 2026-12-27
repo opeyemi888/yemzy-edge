@@ -1,4 +1,4 @@
-const CACHE_NAME = "yemzy-edge-shell-v4";
+const CACHE_NAME = "yemzy-edge-shell-v5";
 const APP_SHELL = ["./", "./index.html", "./edge-icon.svg", "./manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
@@ -39,13 +39,15 @@ self.addEventListener("fetch", (event) => {
 
   if (url.pathname.startsWith(new URL("./assets/", self.registration.scope).pathname)) {
     event.respondWith(
-      caches.match(request).then((cached) => cached || fetch(request).then((response) => {
+      fetch(request).then((response) => {
         if (response.ok) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
         }
         return response;
-      }))
+      }).catch(async () => {
+        return (await caches.match(request)) || Response.error();
+      })
     );
   }
 });
