@@ -13,7 +13,7 @@ const FX_PAIRS = Object.values(FX_PAIR_GROUPS).flat();
 const MARKET_INSTRUMENTS: Record<string, string[]> = { Forex: FX_PAIRS, Crypto: ["BTC/USDT","ETH/USDT","BNB/USDT","SOL/USDT","XRP/USDT","ADA/USDT","DOGE/USDT","AVAX/USDT"], Metals: ["XAU/USD","XAG/USD","XPT/USD","XPD/USD"], Indices: ["US100","US500","US30","GER40","UK100","JP225","AUS200"], Stocks: ["AAPL","MSFT","NVDA","TSLA","AMZN","GOOGL","META","NFLX"] };
 /* Chart toolbar panels are intentionally overlaid so the chart keeps its height. */
 type ChartTool = "cursor" | "trend" | "ray" | "horizontal" | "vertical" | "rectangle" | "circle" | "triangle" | "long-position" | "short-position";
-type ChartDrawing = { id: string; kind: "trend" | "ray" | "horizontal" | "vertical" | "rectangle" | "circle" | "triangle"; time1: number; price1: number; time2: number; price2: number; color: string; fill: string; lineWidth: number };
+type ChartDrawing = { id: string; kind: "trend" | "ray" | "horizontal" | "vertical" | "rectangle" | "circle" | "triangle"; time1: number; price1: number; time2: number; price2: number; nx1?: number; ny1?: number; nx2?: number; ny2?: number; color: string; fill: string; lineWidth: number };
 type ChartToolDefinition = { id: ChartTool; label: string };
 type ChartToolCategory = { id: string; label: string; tools: ChartToolDefinition[] };
 const TOOL_CATEGORIES: ChartToolCategory[] = [{ id: "cursor", label: "Cursor", tools: [{ id: "cursor", label: "Cursor" }] }, { id: "trend", label: "Trend line", tools: [{ id: "trend", label: "Trend line" }, { id: "horizontal", label: "Horizontal line" }, { id: "ray", label: "Ray" }, { id: "vertical", label: "Vertical line" }] }, { id: "shapes", label: "Shapes", tools: [{ id: "rectangle", label: "Rectangle" }, { id: "circle", label: "Circle" }, { id: "triangle", label: "Triangle" }] }, { id: "positions", label: "Positions", tools: [{ id: "long-position", label: "Long position" }, { id: "short-position", label: "Short position" }] }];
@@ -224,7 +224,7 @@ export default function BacktestingWorkspace() {
   const [showDataLibrary, setShowDataLibrary] = useState(false);
   const [drawingTool, setDrawingTool] = useState<ChartTool>("cursor");
   const [drawings, setDrawings] = useState<ChartDrawing[]>([]);
-  const [pendingDrawing, setPendingDrawing] = useState<{time:number;price:number}|null>(null);
+  const [pendingDrawing, setPendingDrawing] = useState<{time:number;price:number;nx:number;ny:number;normalizedOnly:boolean}|null>(null);
   const [drawingColor, setDrawingColor] = useState("#f4c76b");
   const [drawingFill, setDrawingFill] = useState("#f4c76b");
   const [drawingWidth, setDrawingWidth] = useState(2);
@@ -360,6 +360,9 @@ export default function BacktestingWorkspace() {
 
   const chartSize = { width: chartHost.current?.clientWidth || 1000, height: chartHost.current?.clientHeight || 500 };
   const drawingPixel = (drawing: ChartDrawing) => {
+    if (drawing.nx1 !== undefined && drawing.ny1 !== undefined && drawing.nx2 !== undefined && drawing.ny2 !== undefined) {
+      return { x1: drawing.nx1 * chartSize.width, y1: drawing.ny1 * chartSize.height, x2: drawing.nx2 * chartSize.width, y2: drawing.ny2 * chartSize.height };
+    }
     const chart = chartRef.current;
     const series = seriesRef.current as (typeof seriesRef.current & { priceToCoordinate?: (price: number) => number | null }) | null;
     if (!chart || !series?.priceToCoordinate) return null;
@@ -487,12 +490,18 @@ export default function BacktestingWorkspace() {
   }
   function toggleFavourite(tool: string) { setFavouriteTools((items) => items.includes(tool) ? items.filter((item) => item !== tool) : [...items, tool]); }
   function pointAt(clientX: number, clientY: number) {
-    if (!chartHost.current || !chartRef.current || !seriesRef.current) return null;
+    if (!chartHost.current) return null;
     const rect = chartHost.current.getBoundingClientRect();
-    const time = chartRef.current.timeScale().coordinateToTime(clientX - rect.left);
+    if (!rect.width || !rect.height) return null;
+    const nx = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const ny = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+    const time = chartRef.current?.timeScale().coordinateToTime(clientX - rect.left);
     const price = (seriesRef.current as typeof seriesRef.current & { coordinateToPrice?: (coordinate: number) => number | null })?.coordinateToPrice?.(clientY - rect.top);
-    if (typeof time !== "number" || price === null || price === undefined || !Number.isFinite(price)) return null;
-    return { time, price };
+    // Empty charts have no time/price domain yet; use stable canvas coordinates.
+    if (!candles.length || typeof time !== "number" || price === null || price === undefined || !Number.isFinite(price)) {
+      return { time: 0, price: 0, nx, ny, normalizedOnly: true };
+    }
+    return { time, price, nx, ny, normalizedOnly: false };
   }
 
 
@@ -540,9 +549,10 @@ export default function BacktestingWorkspace() {
           }
           const point = pointAt(event.clientX, event.clientY);
           if (!point) return;
-          const makeDrawing = (kind: ChartDrawing["kind"], first: {time:number;price:number}, second: {time:number;price:number}): ChartDrawing => ({
+          const makeDrawing = (kind: ChartDrawing["kind"], first: {time:number;price:number;nx:number;ny:number;normalizedOnly:boolean}, second: {time:number;price:number;nx:number;ny:number;normalizedOnly:boolean}): ChartDrawing => ({
             id: `${Date.now()}-${Math.random().toString(36).slice(2,7)}`, kind,
             time1: first.time, price1: first.price, time2: second.time, price2: second.price,
+            ...(first.normalizedOnly || second.normalizedOnly ? { nx1: first.nx, ny1: first.ny, nx2: second.nx, ny2: second.ny } : {}),
             color: drawingColor, fill: drawingFill, lineWidth: drawingWidth,
           });
           if (drawingTool === "horizontal" || drawingTool === "vertical") {
