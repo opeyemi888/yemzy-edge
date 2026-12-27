@@ -232,6 +232,9 @@ export default function BacktestingWorkspace() {
   const [drawingFill, setDrawingFill] = useState("#f4c76b");
   const [drawingWidth, setDrawingWidth] = useState(2);
   const [selectedDrawingId, setSelectedDrawingId] = useState("");
+  const drawingDragRef = useRef<{ id: string; mode: "move" | "resize"; startX: number; startY: number; original: ChartDrawing; startPixels: {x1:number;y1:number;x2:number;y2:number} } | null>(null);
+  const [floatingToolbarPosition, setFloatingToolbarPosition] = useState<{left:number;top:number}|null>(null);
+  const toolbarDragRef = useRef<{x:number;y:number;left:number;top:number}|null>(null);
   const [chartRevision, setChartRevision] = useState(0);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -379,13 +382,39 @@ export default function BacktestingWorkspace() {
   void chartRevision;
   const selectedDrawing = drawings.find((item) => item.id === selectedDrawingId);
   const selectedDrawingCoords = selectedDrawing ? drawingPixel(selectedDrawing) : null;
-  function selectDrawing(event: { stopPropagation: () => void }, drawing: ChartDrawing) {
+  function selectDrawing(event: React.PointerEvent<SVGElement>, drawing: ChartDrawing) {
     event.stopPropagation();
     setSelectedDrawingId(drawing.id);
-    setDrawingColor(drawing.color);
-    setDrawingFill(drawing.fill);
-    setDrawingWidth(drawing.lineWidth);
+    setDrawingColor(drawing.color); setDrawingFill(drawing.fill); setDrawingWidth(drawing.lineWidth);
     setChartPanel(null);
+    const pixels = drawingPixel(drawing);
+    if (!pixels) return;
+    drawingDragRef.current = { id:drawing.id, mode:"move", startX:event.clientX, startY:event.clientY, original:drawing, startPixels:pixels };
+    event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
+  }
+  function moveSelectedDrawing(event: React.PointerEvent<SVGSVGElement>) {
+    const drag=drawingDragRef.current; if(!drag) return;
+    const rect=chartHost.current?.getBoundingClientRect(); if(!rect) return;
+    const dx=(event.clientX-drag.startX)/rect.width, dy=(event.clientY-drag.startY)/rect.height;
+    const p=drag.startPixels, w=chartSize.width, h=chartSize.height;
+    setDrawings(items=>items.map(item=>item.id!==drag.id?item:{
+      ...item,
+      nx1:Math.max(0,Math.min(1,p.x1/w+dx)), ny1:Math.max(0,Math.min(1,p.y1/h+dy)),
+      nx2:Math.max(0,Math.min(1,p.x2/w+dx)), ny2:Math.max(0,Math.min(1,p.y2/h+dy)),
+    }));
+  }
+  function finishDrawingMove(){drawingDragRef.current=null;}
+  function startToolbarMove(event: React.PointerEvent<HTMLSpanElement>) {
+    const panel=chartHost.current?.parentElement; if(!panel)return;
+    const rect=panel.getBoundingClientRect();
+    const current=floatingToolbarPosition || {left:Math.max(8,Math.min(chartSize.width-270,(selectedDrawingCoords?.x1??30)+12)),top:Math.max(42,Math.min(chartSize.height+42-54,42+(selectedDrawingCoords?.y1??30)+12))};
+    toolbarDragRef.current={x:event.clientX,y:event.clientY,left:current.left,top:current.top};
+    event.currentTarget.setPointerCapture(event.pointerId); event.preventDefault();
+  }
+  function moveToolbar(event: React.PointerEvent<HTMLSpanElement>) {
+    const drag=toolbarDragRef.current;if(!drag)return;
+    const panel=chartHost.current?.parentElement?.getBoundingClientRect();if(!panel)return;
+    setFloatingToolbarPosition({left:Math.max(4,Math.min(panel.width-100,drag.left+event.clientX-drag.x)),top:Math.max(4,Math.min(panel.height-42,drag.top+event.clientY-drag.y))});
   }
 
   async function importCsv(file: File) {
@@ -568,8 +597,9 @@ export default function BacktestingWorkspace() {
         <div className={`backtest-chart-canvas ${drawingTool === "cursor" ? "drawing-cursor" : "drawing-active"}`} ref={chartHost}>
           {!candles.length && <div className="backtest-chart-empty">{busy ? "Loading historical candles…" : selectedDataset ? "No candles in this date range." : "No local history for this pair yet. Import historical data to populate the chart."}</div>}
           <svg className="backtest-drawing-layer" viewBox={`0 0 ${chartSize.width} ${chartSize.height}`} aria-label="Chart drawings"
-            style={{ pointerEvents: drawingTool === "cursor" ? "none" : "auto", touchAction: "none" }}
-            onPointerDown={(event) => {
+            style={{ pointerEvents: "auto", touchAction: "none" }}
+            onPointerMove={(event) => { if(drawingTool==="cursor"){moveSelectedDrawing(event);return;} 
+              const point = pointAt(event.clientX, event.clientY);
               if (drawingTool === "cursor") return;
               event.preventDefault(); event.stopPropagation();
               const point = pointAt(event.clientX, event.clientY);
@@ -588,12 +618,14 @@ export default function BacktestingWorkspace() {
               } else { setDragStart(startPoint); setDrawingPreviewPoint(point); }
             }}
             onPointerMove={(event) => {
+              if(drawingTool==="cursor"){moveSelectedDrawing(event);return;}
               const point = pointAt(event.clientX, event.clientY);
               if (point && event.pointerType === "touch" && !positionDragRef.current && !dragStart && touchPlacementRef.current) setPlacementCursor({ x: point.nx * chartSize.width, y: point.ny * chartSize.height });
               if (point && positionDragRef.current) setPositionPreview({ start: positionDragRef.current, end: point, side: drawingTool === "long-position" ? "long" : "short" });
               if (point && dragStart) setDrawingPreviewPoint(point);
             }}
             onPointerUp={(event) => {
+              if(drawingTool==="cursor" && drawingDragRef.current){finishDrawingMove();return;}
               event.preventDefault(); event.stopPropagation();
               const end = pointAt(event.clientX, event.clientY) || drawingPreviewPoint;
               if (positionDragRef.current) {
@@ -617,6 +649,7 @@ export default function BacktestingWorkspace() {
               setChartPanel(null);
             }}
             onPointerCancel={() => {
+              finishDrawingMove();
               positionDragRef.current = null; setPositionPreview(null); setDragStart(null); setDrawingPreviewPoint(null); touchPlacementRef.current = null; setPlacementCursor(null); setDrawingTool("cursor"); setChartPanel(null);
             }}>
             {placementCursor && drawingTool !== "cursor" && <g pointerEvents="none" className="edge-placement-crosshair">
@@ -694,13 +727,13 @@ export default function BacktestingWorkspace() {
             }}>{tool.label}</button>{tool.id!=="cursor"&&<button type="button" className="backtest-favourite-toggle" aria-label={favouriteTools.includes(tool.id)?"Remove from favourites":"Add to favourites"} onClick={()=>toggleFavourite(tool.id)}>{favouriteTools.includes(tool.id)?"★":"☆"}</button>}</div>)}{toolCategory==="favorites"&&favouriteTools.length===0&&<span className="backtest-favourites-empty">Star a tool to keep it here.</span>}</div>
           </>}
         </div>}
-        {selectedDrawingId && selectedDrawing && <div className="backtest-tool-edit-controls backtest-floating-drawing-toolbar" role="toolbar" aria-label="Selected drawing settings" style={{ left: Math.max(8, Math.min(chartSize.width - 270, (selectedDrawingCoords?.x1 ?? 30) + 12)), top: Math.max(42, Math.min(chartSize.height + 42 - 54, 42 + (selectedDrawingCoords?.y1 ?? 30) + 12)) }}>
-          <span className="drawing-edit-title">{selectedDrawing.kind}</span>
+        {selectedDrawingId && selectedDrawing && <div className="backtest-tool-edit-controls backtest-floating-drawing-toolbar" role="toolbar" aria-label="Selected drawing settings" style={floatingToolbarPosition || { left: Math.max(8, Math.min(chartSize.width - 270, (selectedDrawingCoords?.x1 ?? 30) + 12)), top: Math.max(42, Math.min(chartSize.height + 42 - 54, 42 + (selectedDrawingCoords?.y1 ?? 30) + 12)) }}>
+          <span className="drawing-edit-title" onPointerDown={startToolbarMove} onPointerMove={moveToolbar} onPointerUp={()=>{toolbarDragRef.current=null;}} style={{cursor:"grab",touchAction:"none"}} title="Drag to move toolbar">⠿ {selectedDrawing.kind}</span>
           <label>Line <input aria-label="Drawing line colour" type="color" value={drawingColor} onChange={(event)=>{setDrawingColor(event.target.value);setDrawings((items)=>items.map((item)=>item.id===selectedDrawingId?{...item,color:event.target.value}:item));}}/></label>
           {selectedDrawing.kind !== "horizontal" && selectedDrawing.kind !== "vertical" && <label>Fill <input aria-label="Drawing fill colour" type="color" value={drawingFill} onChange={(event)=>{setDrawingFill(event.target.value);setDrawings((items)=>items.map((item)=>item.id===selectedDrawingId?{...item,fill:event.target.value}:item));}}/></label>}
           <label>Width <select aria-label="Drawing line width" value={drawingWidth} onChange={(event)=>{setDrawingWidth(Number(event.target.value));setDrawings((items)=>items.map((item)=>item.id===selectedDrawingId?{...item,lineWidth:Number(event.target.value)}:item));}}><option value={1}>1px</option><option value={2}>2px</option><option value={3}>3px</option><option value={4}>4px</option></select></label>
-          <button type="button" onClick={()=>{setDrawings((items)=>items.filter((item)=>item.id!==selectedDrawingId));setSelectedDrawingId("");}}>Delete</button>
-          <button type="button" onClick={()=>setSelectedDrawingId("")}>Done</button>
+          <button type="button" onClick={()=>{setDrawings((items)=>items.filter((item)=>item.id!==selectedDrawingId));setSelectedDrawingId("");setFloatingToolbarPosition(null);}}>Delete</button>
+          <button type="button" onClick={()=>{setSelectedDrawingId("");setFloatingToolbarPosition(null);}}>Done</button>
         </div>}
         </div>
         </div>
