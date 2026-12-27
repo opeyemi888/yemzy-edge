@@ -224,9 +224,7 @@ export default function BacktestingWorkspace() {
   const [showDataLibrary, setShowDataLibrary] = useState(false);
   const [drawingTool, setDrawingTool] = useState<ChartTool>("cursor");
   const [drawings, setDrawings] = useState<ChartDrawing[]>([]);
-  const [pendingDrawing, setPendingDrawing] = useState<{time:number;price:number;nx:number;ny:number;normalizedOnly:boolean}|null>(null);
-  const [drawingPhase, setDrawingPhase] = useState<"place" | "ready" | "drag" | null>(null);
-  const [placementPoint, setPlacementPoint] = useState<{time:number;price:number;nx:number;ny:number;normalizedOnly:boolean}|null>(null);
+  const [dragStart, setDragStart] = useState<{time:number;price:number;nx:number;ny:number;normalizedOnly:boolean}|null>(null);
   const [drawingPreviewPoint, setDrawingPreviewPoint] = useState<{time:number;price:number;nx:number;ny:number;normalizedOnly:boolean}|null>(null);
   const [drawingColor, setDrawingColor] = useState("#f4c76b");
   const [drawingFill, setDrawingFill] = useState("#f4c76b");
@@ -377,6 +375,16 @@ export default function BacktestingWorkspace() {
     return { x1, y1, x2, y2 };
   };
   void chartRevision;
+  const selectedDrawing = drawings.find((item) => item.id === selectedDrawingId);
+  const selectedDrawingCoords = selectedDrawing ? drawingPixel(selectedDrawing) : null;
+  function selectDrawing(event: { stopPropagation: () => void }, drawing: ChartDrawing) {
+    event.stopPropagation();
+    setSelectedDrawingId(drawing.id);
+    setDrawingColor(drawing.color);
+    setDrawingFill(drawing.fill);
+    setDrawingWidth(drawing.lineWidth);
+    setChartPanel(null);
+  }
 
   async function importCsv(file: File) {
     setBusy(true); setStatus("Reading and validating historical candles…");
@@ -581,40 +589,41 @@ export default function BacktestingWorkspace() {
           {!candles.length && <div className="backtest-chart-empty">{busy ? "Loading historical candles…" : selectedDataset ? "No candles in this date range." : "No local history for this pair yet. Import historical data to populate the chart."}</div>}
           <svg className="backtest-drawing-layer" viewBox={`0 0 ${chartSize.width} ${chartSize.height}`} aria-label="Chart drawings"
             style={{ pointerEvents: drawingTool === "cursor" || drawingTool === "long-position" || drawingTool === "short-position" ? "none" : "auto", touchAction: "none" }}
-            onPointerMove={(event) => {
-              if (drawingPhase !== "place" && drawingPhase !== "drag") return;
-              const point = pointAt(event.clientX, event.clientY);
-              if (!point) return;
-              if (drawingPhase === "place") setPlacementPoint(point);
-              if (drawingPhase === "drag") setDrawingPreviewPoint(point);
-            }}
             onPointerDown={(event) => {
               if (drawingTool === "cursor" || drawingTool === "long-position" || drawingTool === "short-position") return;
               event.preventDefault(); event.stopPropagation();
               const point = pointAt(event.clientX, event.clientY);
               if (!point) return;
-              if (drawingPhase === "place") { setPlacementPoint(point); return; }
-              if (drawingPhase === "ready" && pendingDrawing) {
-                event.currentTarget.setPointerCapture(event.pointerId);
-                setDrawingPreviewPoint(point); setDrawingPhase("drag");
-              }
+              event.currentTarget.setPointerCapture(event.pointerId);
+              setDragStart(point);
+              setDrawingPreviewPoint(point);
+            }}
+            onPointerMove={(event) => {
+              if (!dragStart || drawingTool === "cursor") return;
+              const point = pointAt(event.clientX, event.clientY);
+              if (point) setDrawingPreviewPoint(point);
             }}
             onPointerUp={(event) => {
-              if (drawingPhase !== "drag" || !pendingDrawing) return;
+              if (!dragStart || drawingTool === "cursor") return;
               event.preventDefault(); event.stopPropagation();
               const end = pointAt(event.clientX, event.clientY) || drawingPreviewPoint;
+              const start = dragStart;
+              setDragStart(null); setDrawingPreviewPoint(null);
               if (!end) return;
               const drawing: ChartDrawing = {
                 id: `${Date.now()}-${Math.random().toString(36).slice(2,7)}`, kind: drawingTool as ChartDrawing["kind"],
-                time1: pendingDrawing.time, price1: pendingDrawing.price, time2: end.time, price2: end.price,
-                ...(pendingDrawing.normalizedOnly || end.normalizedOnly ? { nx1: pendingDrawing.nx, ny1: pendingDrawing.ny, nx2: end.nx, ny2: end.ny } : {}),
+                time1: start.time, price1: start.price, time2: end.time, price2: end.price,
+                ...(start.normalizedOnly || end.normalizedOnly ? { nx1: start.nx, ny1: start.ny, nx2: end.nx, ny2: end.ny } : {}),
                 color: drawingColor, fill: drawingFill, lineWidth: drawingWidth,
               };
-              setDrawings((items) => [...items, drawing]); setSelectedDrawingId(drawing.id);
-              setPendingDrawing(null); setPlacementPoint(null); setDrawingPreviewPoint(null); setDrawingPhase(null);
-              setDrawingTool("cursor"); setChartPanel(null);
+              setDrawings((items) => [...items, drawing]);
+              setSelectedDrawingId(drawing.id);
+              setDrawingTool("cursor");
+              setChartPanel(null);
             }}
-            onPointerCancel={() => { if (drawingPhase === "drag") { setDrawingPreviewPoint(null); setDrawingPhase("ready"); } }}>
+            onPointerCancel={() => {
+              setDragStart(null); setDrawingPreviewPoint(null); setDrawingTool("cursor"); setChartPanel(null);
+            }}>
             {trades.map((trade) => {
               const priceToY = (seriesRef.current as typeof seriesRef.current & {priceToCoordinate?:(price:number)=>number|null})?.priceToCoordinate;
               if (!priceToY) return null;
@@ -634,59 +643,65 @@ export default function BacktestingWorkspace() {
               const p = drawingPixel(drawing);
               if (!p) return null;
               const common = { stroke: drawing.color, strokeWidth: drawing.lineWidth, vectorEffect: "non-scaling-stroke" as const };
-              if (drawing.kind === "horizontal") return <line key={drawing.id} x1={0} y1={p.y1} x2={chartSize.width} y2={p.y1} {...common} />;
-              if (drawing.kind === "vertical") return <line key={drawing.id} x1={p.x1} y1={0} x2={p.x1} y2={chartSize.height} {...common} />;
-              if (drawing.kind === "rectangle") return <rect key={drawing.id} x={Math.min(p.x1,p.x2)} y={Math.min(p.y1,p.y2)} width={Math.max(1,Math.abs(p.x2-p.x1))} height={Math.max(1,Math.abs(p.y2-p.y1))} stroke={drawing.color} strokeWidth={drawing.lineWidth} fill={drawing.fill} fillOpacity={0.18} vectorEffect="non-scaling-stroke" />;
-              if (drawing.kind === "circle") return <ellipse key={drawing.id} cx={(p.x1+p.x2)/2} cy={(p.y1+p.y2)/2} rx={Math.max(1,Math.abs(p.x2-p.x1)/2)} ry={Math.max(1,Math.abs(p.y2-p.y1)/2)} stroke={drawing.color} strokeWidth={drawing.lineWidth} fill={drawing.fill} fillOpacity={0.12} vectorEffect="non-scaling-stroke" />;
-              if (drawing.kind === "triangle") return <polygon key={drawing.id} points={`${(p.x1+p.x2)/2},${Math.min(p.y1,p.y2)} ${Math.max(p.x1,p.x2)},${Math.max(p.y1,p.y2)} ${Math.min(p.x1,p.x2)},${Math.max(p.y1,p.y2)}`} stroke={drawing.color} strokeWidth={drawing.lineWidth} fill={drawing.fill} fillOpacity={0.12} vectorEffect="non-scaling-stroke" />;
+              const selectProps = { onPointerDown: (event: { stopPropagation: () => void }) => selectDrawing(event, drawing), pointerEvents: "all" as const, style: { cursor: "pointer" } };
+              if (drawing.kind === "horizontal") return <line key={drawing.id} x1={0} y1={p.y1} x2={chartSize.width} y2={p.y1} {...common} {...selectProps} />;
+              if (drawing.kind === "vertical") return <line key={drawing.id} x1={p.x1} y1={0} x2={p.x1} y2={chartSize.height} {...common} {...selectProps} />;
+              if (drawing.kind === "rectangle") return <rect key={drawing.id} x={Math.min(p.x1,p.x2)} y={Math.min(p.y1,p.y2)} width={Math.max(1,Math.abs(p.x2-p.x1))} height={Math.max(1,Math.abs(p.y2-p.y1))} stroke={drawing.color} strokeWidth={drawing.lineWidth} fill={drawing.fill} fillOpacity={0.18} vectorEffect="non-scaling-stroke" {...selectProps} />;
+              if (drawing.kind === "circle") return <ellipse key={drawing.id} cx={(p.x1+p.x2)/2} cy={(p.y1+p.y2)/2} rx={Math.max(1,Math.abs(p.x2-p.x1)/2)} ry={Math.max(1,Math.abs(p.y2-p.y1)/2)} stroke={drawing.color} strokeWidth={drawing.lineWidth} fill={drawing.fill} fillOpacity={0.12} vectorEffect="non-scaling-stroke" {...selectProps} />;
+              if (drawing.kind === "triangle") return <polygon key={drawing.id} points={`${(p.x1+p.x2)/2},${Math.min(p.y1,p.y2)} ${Math.max(p.x1,p.x2)},${Math.max(p.y1,p.y2)} ${Math.min(p.x1,p.x2)},${Math.max(p.y1,p.y2)}`} stroke={drawing.color} strokeWidth={drawing.lineWidth} fill={drawing.fill} fillOpacity={0.12} vectorEffect="non-scaling-stroke" {...selectProps} />;
               if (drawing.kind === "ray") {
                 const endY = p.x2 === p.x1 ? p.y2 : p.y1 + ((p.y2-p.y1)/(p.x2-p.x1))*(chartSize.width-p.x1);
-                return <line key={drawing.id} x1={p.x1} y1={p.y1} x2={chartSize.width} y2={endY} {...common} />;
+                return <line key={drawing.id} x1={p.x1} y1={p.y1} x2={chartSize.width} y2={endY} {...common} {...selectProps} />;
               }
-              return <line key={drawing.id} x1={p.x1} y1={p.y1} x2={p.x2} y2={p.y2} {...common} />;
+              return <line key={drawing.id} x1={p.x1} y1={p.y1} x2={p.x2} y2={p.y2} {...common} {...selectProps} />;
             })}
-            {(drawingPhase === "place" || drawingPhase === "ready" || drawingPhase === "drag") && (placementPoint || pendingDrawing) && (() => {
-              const marker = drawingPhase === "place" ? placementPoint : pendingDrawing;
-              if (!marker) return null;
-              const x = marker.normalizedOnly ? marker.nx * chartSize.width : (chartRef.current?.timeScale().timeToCoordinate(marker.time as UTCTimestamp) ?? 0);
-              const y = marker.normalizedOnly ? marker.ny * chartSize.height : ((seriesRef.current as typeof seriesRef.current & {priceToCoordinate?:(price:number)=>number|null})?.priceToCoordinate?.(marker.price) ?? 0);
-              return <g pointerEvents="none"><line x1={x} y1={0} x2={x} y2={chartSize.height} stroke={drawingColor} strokeOpacity=".45" strokeDasharray="3 4"/><line x1={0} y1={y} x2={chartSize.width} y2={y} stroke={drawingColor} strokeOpacity=".45" strokeDasharray="3 4"/><circle cx={x} cy={y} r="6" fill={drawingColor} stroke="#111827" strokeWidth="2"/><circle cx={x} cy={y} r="11" fill="none" stroke={drawingColor} strokeWidth="1.5"/></g>;
-            })()}
-            {drawingPhase === "drag" && pendingDrawing && drawingPreviewPoint && (() => {
-              const x1 = pendingDrawing.nx * chartSize.width, y1 = pendingDrawing.ny * chartSize.height;
-              const x2 = drawingPreviewPoint.nx * chartSize.width, y2 = drawingPreviewPoint.ny * chartSize.height;
-              return drawingTool === "rectangle" || drawingTool === "circle" || drawingTool === "triangle"
-                ? <rect x={Math.min(x1,x2)} y={Math.min(y1,y2)} width={Math.max(1,Math.abs(x2-x1))} height={Math.max(1,Math.abs(y2-y1))} fill={drawingFill} fillOpacity=".1" stroke={drawingColor} strokeDasharray="4 3" strokeWidth={drawingWidth}/>
-                : <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={drawingColor} strokeDasharray="4 3" strokeWidth={drawingWidth}/>;
+            {dragStart && drawingPreviewPoint && (() => {
+              const preview: ChartDrawing = { id: "preview", kind: drawingTool as ChartDrawing["kind"], time1: dragStart.time, price1: dragStart.price, time2: drawingPreviewPoint.time, price2: drawingPreviewPoint.price, ...(dragStart.normalizedOnly || drawingPreviewPoint.normalizedOnly ? { nx1: dragStart.nx, ny1: dragStart.ny, nx2: drawingPreviewPoint.nx, ny2: drawingPreviewPoint.ny } : {}), color: drawingColor, fill: drawingFill, lineWidth: drawingWidth };
+              const p = drawingPixel(preview);
+              if (!p) return null;
+              return drawingTool === "rectangle"
+                ? <rect x={Math.min(p.x1,p.x2)} y={Math.min(p.y1,p.y2)} width={Math.max(1,Math.abs(p.x2-p.x1))} height={Math.max(1,Math.abs(p.y2-p.y1))} fill={drawingFill} fillOpacity=".1" stroke={drawingColor} strokeDasharray="4 3" strokeWidth={drawingWidth} pointerEvents="none"/>
+                : drawingTool === "circle"
+                  ? <ellipse cx={(p.x1+p.x2)/2} cy={(p.y1+p.y2)/2} rx={Math.max(1,Math.abs(p.x2-p.x1)/2)} ry={Math.max(1,Math.abs(p.y2-p.y1)/2)} fill={drawingFill} fillOpacity=".1" stroke={drawingColor} strokeDasharray="4 3" strokeWidth={drawingWidth} pointerEvents="none"/>
+                  : drawingTool === "triangle"
+                    ? <polygon points={`${(p.x1+p.x2)/2},${Math.min(p.y1,p.y2)} ${Math.max(p.x1,p.x2)},${Math.max(p.y1,p.y2)} ${Math.min(p.x1,p.x2)},${Math.max(p.y1,p.y2)}`} fill={drawingFill} fillOpacity=".1" stroke={drawingColor} strokeDasharray="4 3" strokeWidth={drawingWidth} pointerEvents="none"/>
+                    : drawingTool === "horizontal"
+                      ? <line x1={0} y1={p.y1} x2={chartSize.width} y2={p.y1} stroke={drawingColor} strokeDasharray="4 3" strokeWidth={drawingWidth} pointerEvents="none"/>
+                      : drawingTool === "vertical"
+                        ? <line x1={p.x1} y1={0} x2={p.x1} y2={chartSize.height} stroke={drawingColor} strokeDasharray="4 3" strokeWidth={drawingWidth} pointerEvents="none"/>
+                        : <line x1={p.x1} y1={p.y1} x2={p.x2} y2={p.y2} stroke={drawingColor} strokeDasharray="4 3" strokeWidth={drawingWidth} pointerEvents="none"/>;
             })()}
             {positionPreview && (() => { const y0=(seriesRef.current as typeof seriesRef.current & {priceToCoordinate?:(price:number)=>number|null})?.priceToCoordinate?.(positionPreview.start.price); const y1=(seriesRef.current as typeof seriesRef.current & {priceToCoordinate?:(price:number)=>number|null})?.priceToCoordinate?.(positionPreview.end.price); const x=chartRef.current?.timeScale().timeToCoordinate(positionPreview.start.time as UTCTimestamp) ?? 0; if(y0===null||y0===undefined||y1===null||y1===undefined)return null; const distance=Math.abs(y1-y0); const targetY=positionPreview.side==="long"?y0-distance:y0+distance; const stopY=positionPreview.side==="long"?y0+distance:y0-distance; return <g><rect x={x} y={Math.min(y0,targetY)} width={Math.max(1,chartSize.width-x)} height={Math.abs(y0-targetY)} fill="#22b58c" fillOpacity=".16" stroke="#22b58c" strokeDasharray="4 3"/><rect x={x} y={Math.min(y0,stopY)} width={Math.max(1,chartSize.width-x)} height={Math.abs(y0-stopY)} fill="#ef6475" fillOpacity=".16" stroke="#ef6475" strokeDasharray="4 3"/></g>; })()}
           </svg>
         </div>
         <div className="backtest-chart-drawing-tools" aria-label="Chart controls">
           <button type="button" className={chartPanel==="timeframe"?"active":""} aria-expanded={chartPanel==="timeframe"} onClick={()=>setChartPanel((value)=>value==="timeframe"?null:"timeframe")}><span className="chart-control-icon">◷</span><strong>{timeframe.toUpperCase()}</strong></button>
-          <button type="button" className={chartPanel==="tools"?"active":""} aria-expanded={chartPanel==="tools"} onClick={()=>setChartPanel((value)=>value==="tools"?null:"tools")}><span className="chart-control-icon">✎</span></button>
+          <button type="button" className={chartPanel==="tools"?"active":""} aria-label={drawingTool === "cursor" ? "Drawing tools" : `Active tool: ${drawingTool}`} aria-expanded={chartPanel==="tools"} onClick={()=>setChartPanel((value)=>value==="tools"?null:"tools")}><span className="chart-control-icon">{drawingTool==="cursor"?"✎":drawingTool==="rectangle"?"▭":drawingTool==="circle"?"◯":drawingTool==="triangle"?"△":drawingTool==="horizontal"?"━":drawingTool==="vertical"?"┃":drawingTool==="ray"?"↗":drawingTool==="trend"?"／":drawingTool==="long-position"?"↗":"↘"}</span></button>
           <button type="button" className="chart-replay-soon" disabled title="Bar Replay controls are coming in a later update"><span className="chart-control-icon">▷</span></button>
         </div>
         {chartPanel&&<div className="chart-tools-popover" role="dialog" aria-label={chartPanel==="timeframe"?"Select timeframe":"Drawing tools"}>
           {chartPanel==="timeframe"?<><div className="chart-popover-heading"><strong>Timeframe</strong><span>Choose chart interval</span></div><div className="chart-timeframe-options">{["1m","5m","15m","30m","1h","4h","1D","1W","1M"].map((item)=><button type="button" key={item} className={timeframe===item?"active":""} onClick={()=>{setTimeframe(item);try{localStorage.setItem("yemzy-edge-chart-timeframe-v1",item);}catch{/* Ignore unavailable storage. */}setChartPanel(null);}}>{item.toUpperCase()}</button>)}</div></>:<>
-            <div className="chart-popover-heading"><strong>Drawing tools</strong><span>{drawingPhase === "place" ? "Move the crosshair to your start point, then select the tool again." : drawingPhase === "ready" ? "Start point fixed. Drag across the chart to draw." : "Select a tool to place its starting point."}</span></div>
+            <div className="chart-popover-heading"><strong>Drawing tools</strong><span>Choose a tool, then press and drag directly on the chart. EDGE returns to cursor when you release.</span></div>
             <div className="backtest-tool-category-strip"><button type="button" className={toolCategory==="favorites"?"active":""} onClick={()=>setToolCategory("favorites")}>★ Favourites</button>{TOOL_CATEGORIES.map((category)=><button type="button" key={category.id} className={toolCategory===category.id?"active":""} onClick={()=>setToolCategory(category.id)}>{category.label}</button>)}</div>
             <div className="backtest-tool-items">{(toolCategory==="favorites"?TOOL_CATEGORIES.flatMap((category)=>category.tools).filter((tool)=>favouriteTools.includes(tool.id)):TOOL_CATEGORIES.find((category)=>category.id===toolCategory)?.tools||[]).map((tool)=><div className="backtest-tool-item" key={tool.id}><button type="button" className={drawingTool===tool.id?"active":""} aria-pressed={drawingTool===tool.id} onClick={()=>{
-              if (drawingTool === tool.id && drawingPhase === "place" && placementPoint) {
-                if (tool.id === "horizontal" || tool.id === "vertical") {
-                  const point = placementPoint;
-                  const drawing: ChartDrawing = { id: `${Date.now()}-${Math.random().toString(36).slice(2,7)}`, kind: tool.id, time1: point.time, price1: point.price, time2: point.time, price2: point.price, ...(point.normalizedOnly ? {nx1:point.nx,ny1:point.ny,nx2:point.nx,ny2:point.ny} : {}), color:drawingColor, fill:drawingFill, lineWidth:drawingWidth };
-                  setDrawings(items=>[...items,drawing]); setSelectedDrawingId(drawing.id); setDrawingTool("cursor"); setDrawingPhase(null); setPlacementPoint(null); setChartPanel(null);
-                } else { setPendingDrawing(placementPoint); setDrawingPhase("ready"); setDrawingPreviewPoint(null); }
-                return;
+              if (tool.id === "cursor") {
+                setDrawingTool("cursor"); setDragStart(null); setDrawingPreviewPoint(null); setChartPanel(null); return;
               }
-              if (tool.id === "cursor") { setDrawingTool("cursor"); setDrawingPhase(null); setPendingDrawing(null); setPlacementPoint(null); setDrawingPreviewPoint(null); setChartPanel(null); return; }
-              setDrawingTool(tool.id as ChartTool); setDrawingPhase("place"); setPlacementPoint(null); setPendingDrawing(null); setDrawingPreviewPoint(null);
-              setPositionPreview(null); positionDragRef.current=null; setSelectedDrawingId(""); setChartPanel("tools");
+              setDrawingTool(tool.id as ChartTool);
+              setDragStart(null); setDrawingPreviewPoint(null);
+              setPositionPreview(null); positionDragRef.current=null;
+              setSelectedDrawingId(""); setChartPanel(null);
             }}>{tool.label}</button>{tool.id!=="cursor"&&<button type="button" className="backtest-favourite-toggle" aria-label={favouriteTools.includes(tool.id)?"Remove from favourites":"Add to favourites"} onClick={()=>toggleFavourite(tool.id)}>{favouriteTools.includes(tool.id)?"★":"☆"}</button>}</div>)}{toolCategory==="favorites"&&favouriteTools.length===0&&<span className="backtest-favourites-empty">Star a tool to keep it here.</span>}</div>
           </>}
         </div>}
-        {selectedDrawingId&&<div className="backtest-tool-edit-controls"><span className="drawing-edit-title">Selected drawing</span><label>Line <input aria-label="Drawing line colour" type="color" value={drawingColor} onChange={(event)=>{setDrawingColor(event.target.value);setDrawings((items)=>items.map((item)=>item.id===selectedDrawingId?{...item,color:event.target.value}:item));}}/></label><label>Fill <input aria-label="Drawing fill colour" type="color" value={drawingFill} onChange={(event)=>{setDrawingFill(event.target.value);setDrawings((items)=>items.map((item)=>item.id===selectedDrawingId?{...item,fill:event.target.value}:item));}}/></label><label>Width <select aria-label="Drawing line width" value={drawingWidth} onChange={(event)=>{setDrawingWidth(Number(event.target.value));setDrawings((items)=>items.map((item)=>item.id===selectedDrawingId?{...item,lineWidth:Number(event.target.value)}:item));}}><option value={1}>1px</option><option value={2}>2px</option><option value={3}>3px</option><option value={4}>4px</option></select></label><button type="button" onClick={()=>{setDrawings((items)=>items.filter((item)=>item.id!==selectedDrawingId));setSelectedDrawingId("");}}>Delete</button><button type="button" disabled={!drawings.length} onClick={()=>{setDrawings((items)=>items.slice(0,-1));setSelectedDrawingId("");}}>Undo</button><button type="button" disabled={!drawings.length} onClick={()=>{setDrawings([]);setSelectedDrawingId("");setPendingDrawing(null);}}>Clear all</button><button type="button" onClick={()=>setSelectedDrawingId("")}>Done</button></div>}
+        {selectedDrawingId && selectedDrawing && <div className="backtest-tool-edit-controls backtest-floating-drawing-toolbar" role="toolbar" aria-label="Selected drawing settings" style={{ left: Math.max(8, Math.min(chartSize.width - 270, (selectedDrawingCoords?.x1 ?? 30) + 12)), top: Math.max(8, Math.min(chartSize.height - 54, (selectedDrawingCoords?.y1 ?? 30) + 12)) }}>
+          <span className="drawing-edit-title">{selectedDrawing.kind}</span>
+          <label>Line <input aria-label="Drawing line colour" type="color" value={drawingColor} onChange={(event)=>{setDrawingColor(event.target.value);setDrawings((items)=>items.map((item)=>item.id===selectedDrawingId?{...item,color:event.target.value}:item));}}/></label>
+          {selectedDrawing.kind !== "horizontal" && selectedDrawing.kind !== "vertical" && <label>Fill <input aria-label="Drawing fill colour" type="color" value={drawingFill} onChange={(event)=>{setDrawingFill(event.target.value);setDrawings((items)=>items.map((item)=>item.id===selectedDrawingId?{...item,fill:event.target.value}:item));}}/></label>}
+          <label>Width <select aria-label="Drawing line width" value={drawingWidth} onChange={(event)=>{setDrawingWidth(Number(event.target.value));setDrawings((items)=>items.map((item)=>item.id===selectedDrawingId?{...item,lineWidth:Number(event.target.value)}:item));}}><option value={1}>1px</option><option value={2}>2px</option><option value={3}>3px</option><option value={4}>4px</option></select></label>
+          <button type="button" onClick={()=>{setDrawings((items)=>items.filter((item)=>item.id!==selectedDrawingId));setSelectedDrawingId("");}}>Delete</button>
+          <button type="button" onClick={()=>setSelectedDrawingId("")}>Done</button>
+        </div>}
         </div>
         </div>
       <p className="backtest-status" role="status">{status}</p>
