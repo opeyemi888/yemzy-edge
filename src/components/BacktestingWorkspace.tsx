@@ -8,7 +8,6 @@ type SimTrade = { id: string; side: "long" | "short"; entryTime: number; entry: 
 const DB_NAME = "yemzy-edge-backtesting";
 const DB_VERSION = 3;
 const MAX_IN_MEMORY_CANDLES = 300000;
-const SESSION_KEY = "yemzy-edge-backtest-session-v1";
 const FX_PAIR_GROUPS: Record<string, string[]> = {"Major pairs":["EUR/USD","GBP/USD","USD/JPY","USD/CHF","USD/CAD","AUD/USD","NZD/USD"],"Minor pairs":["EUR/GBP","EUR/JPY","EUR/CHF","EUR/CAD","EUR/AUD","EUR/NZD","GBP/JPY","GBP/CHF","GBP/CAD","GBP/AUD","GBP/NZD","AUD/JPY","AUD/CHF","AUD/CAD","AUD/NZD","NZD/JPY","NZD/CHF","NZD/CAD","CAD/JPY","CAD/CHF","CHF/JPY"],"European crosses":["EUR/PLN","EUR/HUF","EUR/CZK","EUR/SEK","EUR/NOK","EUR/DKK","EUR/TRY","GBP/PLN","GBP/SEK","GBP/NOK","GBP/TRY","CHF/PLN"],"Asia-Pacific":["USD/CNH","USD/SGD","USD/HKD","USD/KRW","USD/INR","USD/THB","USD/TWD","USD/IDR","USD/PHP","AUD/SGD","AUD/NZD","NZD/SGD","SGD/JPY","CNH/JPY"],"Emerging markets":["USD/MXN","USD/ZAR","USD/TRY","USD/BRL","USD/PLN","USD/HUF","USD/CZK","USD/SEK","USD/NOK","USD/DKK","USD/ILS","USD/SAR","USD/AED","USD/EGP","USD/NGN","USD/KES"]};
 const FX_PAIRS = Object.values(FX_PAIR_GROUPS).flat();
 const MARKET_INSTRUMENTS: Record<string, string[]> = { Forex: FX_PAIRS, Crypto: ["BTC/USDT","ETH/USDT","BNB/USDT","SOL/USDT","XRP/USDT","ADA/USDT","DOGE/USDT","AVAX/USDT"], Metals: ["XAU/USD","XAG/USD","XPT/USD","XPD/USD"], Indices: ["US100","US500","US30","GER40","UK100","JP225","AUS200"], Stocks: ["AAPL","MSFT","NVDA","TSLA","AMZN","GOOGL","META","NFLX"] };
@@ -218,7 +217,6 @@ export default function BacktestingWorkspace() {
   const [fxSearch, setFxSearch] = useState("");
 
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
-  const [showReplayControls, setShowReplayControls] = useState(false);
   const [chartPanel, setChartPanel] = useState<"timeframe" | "tools" | null>(null);
   const [toolCategory, setToolCategory] = useState("cursor");
   const [favouriteTools, setFavouriteTools] = useState<string[]>([]);
@@ -236,18 +234,12 @@ export default function BacktestingWorkspace() {
   const [dateTo, setDateTo] = useState("");
   const [cursor, setCursor] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(1);
   const [status, setStatus] = useState("Import a HistData tick CSV, YEMZY EDGE .jsonl.gz dataset, or supported OHLC CSV to begin.");
   const [busy, setBusy] = useState(false);
   const [positionPreview, setPositionPreview] = useState<{ start: { time: number; price: number }; end: { time: number; price: number }; side: "long" | "short" } | null>(null);
   const [trades, setTrades] = useState<SimTrade[]>([]);
-  const [sessionName, setSessionName] = useState("My first backtest");
-  const [savedMessage, setSavedMessage] = useState("");
   const selectedDataset = datasets.find((item) => item.id === selectedId);
   const current = candles[cursor];
-  const completedTrades = trades.filter((trade) => trade.exit !== undefined);
-  const wins = completedTrades.filter((trade) => trade.result === "win").length;
-  const netR = completedTrades.reduce((sum, trade) => sum + (trade.pnl || 0), 0);
 
   const refreshDatasets = useCallback(async () => {
     const db = await openDatabase();
@@ -516,18 +508,6 @@ export default function BacktestingWorkspace() {
     return { time, price };
   }
 
-  function saveSession() {
-    if (!selectedId) return;
-    const payload = { name: sessionName, datasetId: selectedId, timeframe, cursor, trades, savedAt: Date.now() };
-    const key = `${SESSION_KEY}:${selectedId}`;
-    const existing = JSON.parse(localStorage.getItem(key) || "[]") as Array<typeof payload>;
-    localStorage.setItem(key, JSON.stringify([payload, ...existing.filter((item) => item.name !== sessionName)].slice(0, 30)));
-    setSavedMessage("Session saved on this device.");
-    window.setTimeout(() => setSavedMessage(""), 2600);
-  }
-
-  function stepBack() { setPlaying(false); setCursor((value) => Math.max(0, value - 1)); }
-  function stepForward() { setPlaying(false); setCursor((value) => Math.min(candles.length - 1, value + 1)); }
 
   return (
     <section className="backtest-workspace">
@@ -559,7 +539,7 @@ export default function BacktestingWorkspace() {
         <div className="backtest-library-actions"><button type="button" onClick={()=>setShowDataLibrary(false)}>Close library</button></div>
       </div>}
       {workspaceOpen && <div className="backtest-workspace-screen">
-      <div className="backtest-workspace-topbar"><button type="button" onClick={() => {setWorkspaceOpen(false);setShowReplayControls(false);}}>← Markets</button><div><strong>{selectedSymbol}</strong><span>{selectedDataset ? `${selectedDataset.count.toLocaleString()} local candles` : "No local historical data"}</span></div><button type="button" onClick={() => setShowDataLibrary((value) => !value)}>＋ Data</button></div>
+      <div className="backtest-workspace-topbar"><button type="button" onClick={() => {setWorkspaceOpen(false);}}>← Markets</button><div><strong>{selectedSymbol}</strong><span>{selectedDataset ? `${selectedDataset.count.toLocaleString()} local candles` : "No local historical data"}</span></div><button type="button" onClick={() => setShowDataLibrary((value) => !value)}>＋ Data</button></div>
       <div className="backtest-chart-layout">
 
         <div className="backtest-chart-panel">
