@@ -220,7 +220,9 @@ export default function BacktestingWorkspace() {
   const [chartPanel, setChartPanel] = useState<"timeframe" | "tools" | null>(null);
   const [toolCategory, setToolCategory] = useState("cursor");
   const [favouriteTools, setFavouriteTools] = useState<string[]>([]);
-  const positionDragRef = useRef<{ time: number; price: number } | null>(null);
+  const positionDragRef = useRef<{ time: number; price: number; nx: number; ny: number; normalizedOnly: boolean } | null>(null);
+  const touchPlacementRef = useRef<{ time: number; price: number; nx: number; ny: number; normalizedOnly: boolean } | null>(null);
+  const [placementCursor, setPlacementCursor] = useState<{ x: number; y: number } | null>(null);
   const [showDataLibrary, setShowDataLibrary] = useState(false);
   const [drawingTool, setDrawingTool] = useState<ChartTool>("cursor");
   const [drawings, setDrawings] = useState<ChartDrawing[]>([]);
@@ -489,14 +491,26 @@ export default function BacktestingWorkspace() {
     } finally { setBusy(false); }
   }
 
-  function addPositionFromDrag(start: { time: number; price: number }, end: { time: number; price: number }, positionSide: "long" | "short") {
-    const distance = Math.abs(end.price - start.price);
-    if (!Number.isFinite(distance) || distance <= 0) return;
+  function addPositionFromDrag(start: { time: number; price: number; nx?: number; ny?: number; normalizedOnly?: boolean }, end: { time: number; price: number; nx?: number; ny?: number; normalizedOnly?: boolean }, positionSide: "long" | "short") {
     const direction = positionSide === "long" ? 1 : -1;
-    const entry = start.price;
-    const trade: SimTrade = { id: `trade-${Date.now()}`, side: positionSide, entryTime: start.time, entry, stop: entry - direction * distance, target: entry + direction * distance };
-    setTrades((previous) => [...previous, trade]);
-    setStatus(`${positionSide.toUpperCase()} practice position placed on the chart. Resume replay to follow its outcome.`);
+    if (candles.length && !start.normalizedOnly && !end.normalizedOnly) {
+      const distance = Math.abs(end.price - start.price);
+      if (!Number.isFinite(distance) || distance <= 0) return;
+      const entry = start.price;
+      const trade: SimTrade = { id: `trade-${Date.now()}`, side: positionSide, entryTime: start.time, entry, stop: entry - direction * distance, target: entry + direction * distance };
+      setTrades((previous) => [...previous, trade]);
+      setStatus(`${positionSide.toUpperCase()} practice position placed. Green = target; red = stop-loss. Resume replay to follow its outcome.`);
+    } else {
+      const entryY = start.ny ?? 0.5, distance = Math.max(0.012, Math.abs((end.ny ?? entryY) - entryY));
+      const targetY = positionSide === "long" ? entryY - distance : entryY + distance;
+      const stopY = positionSide === "long" ? entryY + distance : entryY - distance;
+      const base = { time1: 0, price1: 0, time2: 0, price2: 0, nx1: start.nx ?? 0, nx2: 1, lineWidth: 1 };
+      setDrawings(items => [...items,
+        { ...base, id: `target-${Date.now()}`, kind: "rectangle", ny1: Math.max(0,targetY), ny2: Math.min(1,entryY), color: "#22b58c", fill: "#22b58c" },
+        { ...base, id: `stop-${Date.now()}`, kind: "rectangle", ny1: Math.max(0,entryY), ny2: Math.min(1,stopY), color: "#ef6475", fill: "#ef6475" }
+      ]);
+      setStatus("Position zones drawn visually. Import historical candles to attach real entry, stop and target prices for replay.");
+    }
     setDrawingTool("cursor"); setToolCategory("cursor"); setPositionPreview(null);
   }
   function toggleFavourite(tool: string) { setFavouriteTools((items) => items.includes(tool) ? items.filter((item) => item !== tool) : [...items, tool]); }
@@ -551,44 +565,43 @@ export default function BacktestingWorkspace() {
 
         <div className="backtest-chart-panel">
         <div className="backtest-chart-toolbar"><div><strong>{selectedSymbol}</strong><span>{timeframe} · {current ? formatDate(current.time) : "No replay loaded"}</span></div><button type="button" className="backtest-expand-chart" onClick={() => { const target = chartHost.current?.parentElement; if (target && !document.fullscreenElement) void target.requestFullscreen?.(); else if (document.fullscreenElement) void document.exitFullscreen?.(); }} aria-label="Expand chart">⛶</button></div>
-        <div className={`backtest-chart-canvas ${drawingTool === "cursor" ? "drawing-cursor" : "drawing-active"}`} ref={chartHost} onPointerDown={(event) => {
-          if (drawingTool === "cursor" || (drawingTool !== "long-position" && drawingTool !== "short-position")) return;
-          if (drawingTool === "long-position" || drawingTool === "short-position") {
-            const start = pointAt(event.clientX, event.clientY);
-            if (start) { positionDragRef.current = start; setPositionPreview({ start, end: start, side: drawingTool === "long-position" ? "long" : "short" }); event.currentTarget.setPointerCapture(event.pointerId); }
-            return;
-          }
-        }} onPointerMove={(event) => {
-          if (!positionDragRef.current || (drawingTool !== "long-position" && drawingTool !== "short-position")) return;
-          const end = pointAt(event.clientX, event.clientY);
-          if (end) setPositionPreview({ start: positionDragRef.current, end, side: drawingTool === "long-position" ? "long" : "short" });
-        }} onPointerUp={(event) => {
-          if (!positionDragRef.current || (drawingTool !== "long-position" && drawingTool !== "short-position")) return;
-          const start = positionDragRef.current; positionDragRef.current = null;
-          const end = pointAt(event.clientX, event.clientY);
-          if (end) addPositionFromDrag(start, end, drawingTool === "long-position" ? "long" : "short"); else setPositionPreview(null); setDrawingTool("cursor"); setChartPanel(null);
-        }} onPointerCancel={() => { positionDragRef.current = null; setPositionPreview(null); }}>
+        <div className={`backtest-chart-canvas ${drawingTool === "cursor" ? "drawing-cursor" : "drawing-active"}`} ref={chartHost}>
           {!candles.length && <div className="backtest-chart-empty">{busy ? "Loading historical candles…" : selectedDataset ? "No candles in this date range." : "No local history for this pair yet. Import historical data to populate the chart."}</div>}
           <svg className="backtest-drawing-layer" viewBox={`0 0 ${chartSize.width} ${chartSize.height}`} aria-label="Chart drawings"
-            style={{ pointerEvents: drawingTool === "cursor" || drawingTool === "long-position" || drawingTool === "short-position" ? "none" : "auto", touchAction: "none" }}
+            style={{ pointerEvents: drawingTool === "cursor" ? "none" : "auto", touchAction: "none" }}
             onPointerDown={(event) => {
-              if (drawingTool === "cursor" || drawingTool === "long-position" || drawingTool === "short-position") return;
+              if (drawingTool === "cursor") return;
               event.preventDefault(); event.stopPropagation();
               const point = pointAt(event.clientX, event.clientY);
               if (!point) return;
+              if (event.pointerType === "touch" && !touchPlacementRef.current) {
+                touchPlacementRef.current = point;
+                setPlacementCursor({ x: point.nx * chartSize.width, y: point.ny * chartSize.height });
+                return;
+              }
+              const startPoint = event.pointerType === "touch" ? touchPlacementRef.current || point : point;
+              touchPlacementRef.current = null; setPlacementCursor(null);
               event.currentTarget.setPointerCapture(event.pointerId);
-              setDragStart(point);
-              setDrawingPreviewPoint(point);
+              if (drawingTool === "long-position" || drawingTool === "short-position") {
+                positionDragRef.current = startPoint;
+                setPositionPreview({ start: startPoint, end: point, side: drawingTool === "long-position" ? "long" : "short" });
+              } else { setDragStart(startPoint); setDrawingPreviewPoint(point); }
             }}
             onPointerMove={(event) => {
-              if (!dragStart || drawingTool === "cursor") return;
               const point = pointAt(event.clientX, event.clientY);
-              if (point) setDrawingPreviewPoint(point);
+              if (point && event.pointerType === "touch" && !positionDragRef.current && !dragStart && touchPlacementRef.current) setPlacementCursor({ x: point.nx * chartSize.width, y: point.ny * chartSize.height });
+              if (point && positionDragRef.current) setPositionPreview({ start: positionDragRef.current, end: point, side: drawingTool === "long-position" ? "long" : "short" });
+              if (point && dragStart) setDrawingPreviewPoint(point);
             }}
             onPointerUp={(event) => {
-              if (!dragStart || drawingTool === "cursor") return;
               event.preventDefault(); event.stopPropagation();
               const end = pointAt(event.clientX, event.clientY) || drawingPreviewPoint;
+              if (positionDragRef.current) {
+                const startPoint = positionDragRef.current; positionDragRef.current = null;
+                if (end) addPositionFromDrag(startPoint, end, drawingTool === "long-position" ? "long" : "short");
+                setDrawingTool("cursor"); setChartPanel(null); touchPlacementRef.current = null; setPlacementCursor(null); return;
+              }
+              if (!dragStart || drawingTool === "cursor") return;
               const start = dragStart;
               setDragStart(null); setDrawingPreviewPoint(null);
               if (!end) return;
@@ -604,8 +617,13 @@ export default function BacktestingWorkspace() {
               setChartPanel(null);
             }}
             onPointerCancel={() => {
-              setDragStart(null); setDrawingPreviewPoint(null); setDrawingTool("cursor"); setChartPanel(null);
+              positionDragRef.current = null; setPositionPreview(null); setDragStart(null); setDrawingPreviewPoint(null); touchPlacementRef.current = null; setPlacementCursor(null); setDrawingTool("cursor"); setChartPanel(null);
             }}>
+            {placementCursor && drawingTool !== "cursor" && <g pointerEvents="none" className="edge-placement-crosshair">
+              <line x1={placementCursor.x-8} y1={placementCursor.y} x2={placementCursor.x+8} y2={placementCursor.y} stroke="#f4c76b" strokeWidth="1.2"/>
+              <line x1={placementCursor.x} y1={placementCursor.y-8} x2={placementCursor.x} y2={placementCursor.y+8} stroke="#f4c76b" strokeWidth="1.2"/>
+              <circle cx={placementCursor.x} cy={placementCursor.y} r="2" fill="#f4c76b"/>
+            </g>}
             {trades.map((trade) => {
               const priceToY = (seriesRef.current as typeof seriesRef.current & {priceToCoordinate?:(price:number)=>number|null})?.priceToCoordinate;
               if (!priceToY) return null;
@@ -671,7 +689,7 @@ export default function BacktestingWorkspace() {
               }
               setDrawingTool(tool.id as ChartTool);
               setDragStart(null); setDrawingPreviewPoint(null);
-              setPositionPreview(null); positionDragRef.current=null;
+              setPositionPreview(null); positionDragRef.current=null; touchPlacementRef.current=null; setPlacementCursor(null);
               setSelectedDrawingId(""); setChartPanel(null);
             }}>{tool.label}</button>{tool.id!=="cursor"&&<button type="button" className="backtest-favourite-toggle" aria-label={favouriteTools.includes(tool.id)?"Remove from favourites":"Add to favourites"} onClick={()=>toggleFavourite(tool.id)}>{favouriteTools.includes(tool.id)?"★":"☆"}</button>}</div>)}{toolCategory==="favorites"&&favouriteTools.length===0&&<span className="backtest-favourites-empty">Star a tool to keep it here.</span>}</div>
           </>}
