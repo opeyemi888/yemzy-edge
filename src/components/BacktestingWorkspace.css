@@ -215,3 +215,5 @@
  .backtest-workspace-screen .backtest-fx-list{display:block;max-height:none}
  .backtest-workspace-screen .backtest-fx-list .backtest-watchlist-item{width:100%}
 }
+
+.backtest-heading-hidden{display:none!important}
