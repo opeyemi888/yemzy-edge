@@ -387,18 +387,17 @@ export default function BacktestingWorkspace() {
   const selectedDrawingCoords = selectedDrawing ? drawingPixel(selectedDrawing) : null;
   function selectDrawing(event: ReactPointerEvent<SVGElement>, drawing: ChartDrawing) {
     event.stopPropagation();
+    event.preventDefault();
     setChartPanel(null);
-    if (selectedDrawingId === drawing.id && floatingToolbarVisible) {
-      setFloatingToolbarVisible(false);
-      return;
-    }
     if (selectedDrawingId === drawing.id && !floatingToolbarVisible) {
       const pixels = drawingPixel(drawing);
       if (!pixels) return;
       drawingDragRef.current = { id:drawing.id, mode:"move", startX:event.clientX, startY:event.clientY, original:drawing, startPixels:pixels };
-      event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
+      const svg = event.currentTarget.ownerSVGElement;
+      if (svg) svg.setPointerCapture(event.pointerId);
       return;
     }
+    if (selectedDrawingId === drawing.id) return;
     setSelectedDrawingId(drawing.id);
     setSelectedTradeId("");
     setFloatingToolbarVisible(true);
@@ -776,6 +775,7 @@ export default function BacktestingWorkspace() {
           </>}
         </div>}
         {floatingToolbarVisible && selectedDrawingId && selectedDrawing && <div className="backtest-tool-edit-controls backtest-floating-drawing-toolbar" role="toolbar" aria-label="Selected drawing settings" style={floatingToolbarPosition || { left: Math.max(8, Math.min(chartSize.width - 270, (selectedDrawingCoords?.x1 ?? 30) + 12)), top: Math.max(42, Math.min(chartSize.height + 42 - 54, 42 + (selectedDrawingCoords?.y1 ?? 30) + 12)) }}>
+          <button type="button" className="drawing-toolbar-collapse" aria-label="Hide drawing toolbar" title="Hide toolbar to move drawing" onPointerDown={(event)=>event.stopPropagation()} onClick={()=>setFloatingToolbarVisible(false)}>⌄</button>
           <span className="drawing-edit-title" onPointerDown={startToolbarMove} onPointerMove={moveToolbar} onPointerUp={()=>{toolbarDragRef.current=null;}} style={{cursor:"grab",touchAction:"none"}} title="Drag to move toolbar">⠿ {selectedDrawing.kind}</span>
           {(selectedDrawing.kind === "long-position" || selectedDrawing.kind === "short-position") && <span className="drawing-position-rr">RR 1:{(Math.abs((selectedDrawing.nyTarget ?? selectedDrawing.ny1 ?? 0.5) - (selectedDrawing.ny1 ?? 0.5)) / Math.max(0.0001, Math.abs((selectedDrawing.nyStop ?? selectedDrawing.ny2 ?? 0.5) - (selectedDrawing.ny1 ?? 0.5)))).toFixed(2)}</span>}
           <label>Line <input aria-label="Drawing line colour" type="color" value={drawingColor} onChange={(event)=>{setDrawingColor(event.target.value);setDrawings((items)=>items.map((item)=>item.id===selectedDrawingId?{...item,color:event.target.value}:item));}}/></label>
