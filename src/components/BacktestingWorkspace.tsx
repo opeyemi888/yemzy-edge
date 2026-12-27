@@ -11,6 +11,7 @@ const MAX_IN_MEMORY_CANDLES = 300000;
 const SESSION_KEY = "yemzy-edge-backtest-session-v1";
 const FX_PAIR_GROUPS: Record<string, string[]> = {"Major pairs":["EUR/USD","GBP/USD","USD/JPY","USD/CHF","USD/CAD","AUD/USD","NZD/USD"],"Minor pairs":["EUR/GBP","EUR/JPY","EUR/CHF","EUR/CAD","EUR/AUD","EUR/NZD","GBP/JPY","GBP/CHF","GBP/CAD","GBP/AUD","GBP/NZD","AUD/JPY","AUD/CHF","AUD/CAD","AUD/NZD","NZD/JPY","NZD/CHF","NZD/CAD","CAD/JPY","CAD/CHF","CHF/JPY"],"European crosses":["EUR/PLN","EUR/HUF","EUR/CZK","EUR/SEK","EUR/NOK","EUR/DKK","EUR/TRY","GBP/PLN","GBP/SEK","GBP/NOK","GBP/TRY","CHF/PLN"],"Asia-Pacific":["USD/CNH","USD/SGD","USD/HKD","USD/KRW","USD/INR","USD/THB","USD/TWD","USD/IDR","USD/PHP","AUD/SGD","AUD/NZD","NZD/SGD","SGD/JPY","CNH/JPY"],"Emerging markets":["USD/MXN","USD/ZAR","USD/TRY","USD/BRL","USD/PLN","USD/HUF","USD/CZK","USD/SEK","USD/NOK","USD/DKK","USD/ILS","USD/SAR","USD/AED","USD/EGP","USD/NGN","USD/KES"]};
 const FX_PAIRS = Object.values(FX_PAIR_GROUPS).flat();
+const MARKET_INSTRUMENTS: Record<string, string[]> = { Forex: FX_PAIRS, Crypto: ["BTC/USDT","ETH/USDT","BNB/USDT","SOL/USDT","XRP/USDT","ADA/USDT","DOGE/USDT","AVAX/USDT"], Metals: ["XAU/USD","XAG/USD","XPT/USD","XPD/USD"], Indices: ["US100","US500","US30","GER40","UK100","JP225","AUS200"], Stocks: ["AAPL","MSFT","NVDA","TSLA","AMZN","GOOGL","META","NFLX"] };
 type ChartDrawing = { id: string; kind: "trend" | "ray" | "horizontal" | "vertical" | "rectangle"; time1: number; price1: number; time2: number; price2: number; color: string; fill: string; lineWidth: number };
 
 
@@ -522,13 +523,20 @@ export default function BacktestingWorkspace() {
       </div>
       {!workspaceOpen && <div className="backtest-market-home">
         <div className="backtest-market-home-top"><div><span className="section-kicker">YEMZY EDGE · MARKETS</span><h2>Choose a market</h2><p>Select an instrument to open its dedicated chart workspace.</p></div><span className="backtest-local-badge">HISTORICAL REPLAY</span></div>
-        <div className="backtest-market-search"><span>⌕</span><input aria-label="Search all forex pairs" placeholder="Search currency pairs…" value={fxSearch} onChange={(event) => setFxSearch(event.target.value.toUpperCase())} /></div>
-        <div className="backtest-market-groups">{Object.keys(FX_PAIR_GROUPS).map((group) => <button type="button" key={group} className={fxGroup===group?"active":""} onClick={()=>setFxGroup(group)}>{group}</button>)}</div>
-        <div className="backtest-market-grid">{(fxSearch ? FX_PAIRS.filter((pair)=>pair.includes(fxSearch.replace(/\s/g,""))) : FX_PAIR_GROUPS[fxGroup] || []).map((symbol)=>{
-          const item=datasets.find((dataset)=>dataset.symbol.toUpperCase()===symbol);
-          return <button type="button" key={symbol} className="backtest-market-card" onClick={()=>{setSelectedSymbol(symbol);setMarketType("Forex");setSelectedId(item?.id||"");setDateFrom(item?new Date(item.firstTime*1000).toISOString().slice(0,10):"");setDateTo(item?new Date(item.lastTime*1000).toISOString().slice(0,10):"");setShowDataLibrary(false);setWorkspaceOpen(true);}}><span className="backtest-market-symbol">{symbol}</span><span className="backtest-market-meta">{item?item.count.toLocaleString()+" historical bars":"No local history"}</span><span className="backtest-market-open">Open chart →</span></button>;
-        })}</div>
-        <div className="backtest-market-footer"><span>{FX_PAIRS.length} curated FX instruments · no live quotes</span><button type="button" onClick={()=>setShowDataLibrary(true)}>Historical data library & import</button></div>
+        <div className="backtest-market-controls">
+          <div className="backtest-asset-tabs" role="tablist" aria-label="Market category">{Object.keys(MARKET_INSTRUMENTS).map((asset)=><button type="button" role="tab" aria-selected={marketType===asset} className={marketType===asset?"active":""} key={asset} onClick={()=>{setMarketType(asset);setFxSearch("");}}>{asset}</button>)}</div>
+          <label className="backtest-market-search"><span>⌕</span><input aria-label="Search instruments" placeholder={`Search ${marketType.toLowerCase()} instruments…`} value={fxSearch} onChange={(event)=>setFxSearch(event.target.value.toUpperCase())}/></label>
+          <div className="backtest-market-list-heading"><span>INSTRUMENT</span><span>HISTORICAL DATA</span><span></span></div>
+          <div className="backtest-market-list">{(MARKET_INSTRUMENTS[marketType]||[]).filter((symbol)=>symbol.includes(fxSearch.replace(/\s/g,""))).map((symbol)=>{
+            const item=datasets.find((dataset)=>dataset.symbol.toUpperCase()===symbol);
+            return <button type="button" key={symbol} className="backtest-market-row" onClick={()=>{setSelectedSymbol(symbol);setSelectedId(item?.id||"");setDateFrom(item?new Date(item.firstTime*1000).toISOString().slice(0,10):"");setDateTo(item?new Date(item.lastTime*1000).toISOString().slice(0,10):"");setShowDataLibrary(false);setWorkspaceOpen(true);}}>
+              <span className="backtest-market-instrument"><strong>{symbol}</strong><small>{marketType==="Forex"?symbol.replace("/"," / "):marketType==="Crypto"?"Crypto pair":marketType==="Metals"?"Precious metal":marketType==="Indices"?"Market index":"Equity"}</small></span>
+              <span className={item?"backtest-history-available":"backtest-history-empty"}>{item?item.count.toLocaleString()+" candles available":"No local history"}</span>
+              <span className="backtest-market-arrow">›</span>
+            </button>;
+          })}{(MARKET_INSTRUMENTS[marketType]||[]).filter((symbol)=>symbol.includes(fxSearch.replace(/\s/g,""))).length===0&&<div className="backtest-market-no-results">No instruments match your search.</div>}</div>
+        </div>
+        <div className="backtest-market-footer"><span>{(MARKET_INSTRUMENTS[marketType]||[]).length} listed {marketType.toLowerCase()} instruments · no live quotes</span><button type="button" onClick={()=>setShowDataLibrary(true)}>Historical data library & import</button></div>
       </div>}
       {showDataLibrary && <div className="backtest-data-panel">
         <div className="backtest-panel-heading"><div><strong>Historical data library</strong><span>Choose a market and instrument, then import its genuine OHLC history. Imported candles stay in this browser on this device.</span></div><label className="backtest-import-button">{busy ? "Processing…" : "＋ Import candles"}<input type="file" accept=".csv,text/csv,.txt,text/plain,.jsonl.gz,.gz" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (file) void importCsv(file); event.currentTarget.value = ""; }} /></label></div>
