@@ -1,0 +1,47 @@
+name: Download private HistData history
+
+on:
+  workflow_dispatch:
+    inputs:
+      start_date:
+        description: "First date to request (YYYY-MM-DD)"
+        required: true
+        default: "2026-11-01"
+        type: string
+      end_date:
+        description: "Last date to request (YYYY-MM-DD)"
+        required: true
+        default: "2026-11-30"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install downloader
+        run: python -m pip install --upgrade pip histdata-fetcher
+      - name: Download all 66 instruments (sequentially)
+        working-directory: tools/historical_data
+        run: |
+          python fetch_histdata.py \
+            --symbols EURUSD,EURCHF,EURGBP,EURJPY,EURAUD,USDCAD,USDCHF,USDJPY,USDMXN,GBPCHF,GBPJPY,GBPUSD,AUDJPY,AUDUSD,CHFJPY,NZDJPY,NZDUSD,XAUUSD,EURCAD,AUDCAD,CADJPY,EURNZD,GRXEUR,NZDCAD,SGDJPY,USDHKD,USDNOK,USDTRY,XAUAUD,AUDCHF,AUXAUD,EURHUF,EURPLN,FRXEUR,HKXHKD,NZDCHF,SPXUSD,USDHUF,USDPLN,USDZAR,XAUCHF,ZARJPY,BCOUSD,ETXEUR,CADCHF,EURDKK,EURNOK,EURTRY,GBPCAD,NSXUSD,UKXGBP,USDDKK,USDSGD,XAGUSD,XAUGBP,EURCZK,EURSEK,GBPAUD,GBPNZD,JPXJPY,UDXUSD,USDCZK,USDSEK,WTIUSD,XAUEUR,AUDNZD \
+            --start-date "${{ inputs.start_date }}" \
+            --end-date "${{ inputs.end_date }}" \
+            --output ../../private-histdata-output \
+            --acknowledge-personal-private-use
+      - name: Upload downloaded candles and coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yemzy-edge-private-historical-data
+          path: private-histdata-output/
+          if-no-files-found: warn
+          retention-days: 14
