@@ -634,3 +634,8 @@
  .backtest-floating-drawing-toolbar label{font-size:8px}
  .backtest-floating-drawing-toolbar input[type=color]{width:22px!important;height:21px!important}
 }
+
+/* Candle replay controls */
+.backtest-chart-drawing-tools .chart-replay-step,
+.backtest-chart-drawing-tools .chart-replay-speed{min-width:34px;padding:0 7px;font-variant-numeric:tabular-nums}
+.backtest-chart-drawing-tools .chart-replay-soon:not(:disabled){border-color:#278d78;background:#153c39;color:#e8fff8;opacity:1}
