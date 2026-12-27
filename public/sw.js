@@ -1,4 +1,4 @@
-const CACHE_NAME = "yemzy-edge-shell-v2";
+const CACHE_NAME = "yemzy-edge-shell-v3";
 const APP_SHELL = ["./", "./index.html", "./edge-icon.svg", "./manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
