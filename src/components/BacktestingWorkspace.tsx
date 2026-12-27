@@ -232,6 +232,8 @@ export default function BacktestingWorkspace() {
   const [drawingFill, setDrawingFill] = useState("#f4c76b");
   const [drawingWidth, setDrawingWidth] = useState(2);
   const [selectedDrawingId, setSelectedDrawingId] = useState("");
+  const [selectedTradeId, setSelectedTradeId] = useState("");
+  const tradeLevelDragRef = useRef<{ id: string; level: "stop" | "target" } | null>(null);
   const drawingDragRef = useRef<{ id: string; mode: "move" | "resize-target" | "resize-stop"; startX: number; startY: number; original: ChartDrawing; startPixels: {x1:number;y1:number;x2:number;y2:number} } | null>(null);
   const [floatingToolbarPosition, setFloatingToolbarPosition] = useState<{left:number;top:number}|null>(null);
   const toolbarDragRef = useRef<{x:number;y:number;left:number;top:number}|null>(null);
@@ -421,6 +423,28 @@ export default function BacktestingWorkspace() {
       ...(item.nyStop!==undefined?{nyStop:Math.max(0,Math.min(1,item.nyStop+dy))}:{}),
     }));
   }
+  function startTradeLevelDrag(event: ReactPointerEvent<SVGCircleElement>, trade: SimTrade, level: "stop" | "target") {
+    event.preventDefault(); event.stopPropagation();
+    setSelectedTradeId(trade.id); setSelectedDrawingId("");
+    tradeLevelDragRef.current = { id: trade.id, level };
+    event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
+  }
+  function moveSelectedTrade(event: ReactPointerEvent<SVGSVGElement>) {
+    const drag = tradeLevelDragRef.current;
+    if (!drag) return;
+    const rect = chartHost.current?.getBoundingClientRect();
+    const coordinateToPrice = (seriesRef.current as typeof seriesRef.current & { coordinateToPrice?: (coordinate: number) => number | null })?.coordinateToPrice;
+    if (!rect || !coordinateToPrice) return;
+    const price = coordinateToPrice(event.clientY - rect.top);
+    if (price === null || !Number.isFinite(price)) return;
+    setTrades(items => items.map(trade => {
+      if (trade.id !== drag.id) return trade;
+      const epsilon = Math.max(Math.abs(trade.entry) * 0.000001, 0.00000001);
+      if (drag.level === "stop") return { ...trade, stop: trade.side === "long" ? Math.min(price, trade.entry - epsilon) : Math.max(price, trade.entry + epsilon) };
+      return { ...trade, target: trade.side === "long" ? Math.max(price, trade.entry + epsilon) : Math.min(price, trade.entry - epsilon) };
+    }));
+  }
+  function finishTradeLevelDrag() { tradeLevelDragRef.current = null; }
   function finishDrawingMove(){drawingDragRef.current=null;}
   function startToolbarMove(event: ReactPointerEvent<HTMLSpanElement>) {
     const panel=chartHost.current?.parentElement; if(!panel)return;
@@ -626,14 +650,14 @@ export default function BacktestingWorkspace() {
               else{setDragStart(startPoint);setDrawingPreviewPoint(point);}
             }}
             onPointerMove={(event) => {
-              if(drawingTool==="cursor"){moveSelectedDrawing(event);return;}
+              if(drawingTool==="cursor"){moveSelectedDrawing(event);moveSelectedTrade(event);return;}
               const point=pointAt(event.clientX,event.clientY);if(!point)return;
               if(event.pointerType==="touch"&&!positionDragRef.current&&!dragStart&&touchPlacementRef.current)setPlacementCursor({x:point.nx*chartSize.width,y:point.ny*chartSize.height});
               if(positionDragRef.current)setPositionPreview({start:positionDragRef.current,end:point,side:drawingTool==="long-position"?"long":"short"});
               if(dragStart)setDrawingPreviewPoint(point);
             }}
             onPointerUp={(event) => {
-              if(drawingTool==="cursor"&&drawingDragRef.current){finishDrawingMove();return;}
+              if(drawingTool==="cursor"&&(drawingDragRef.current||tradeLevelDragRef.current)){finishDrawingMove();finishTradeLevelDrag();return;}
               event.preventDefault();event.stopPropagation();
               const end=pointAt(event.clientX,event.clientY)||drawingPreviewPoint;
               if(positionDragRef.current){const startPoint=positionDragRef.current;positionDragRef.current=null;if(end)addPositionFromDrag(startPoint,end,drawingTool==="long-position"?"long":"short");setDrawingTool("cursor");setChartPanel(null);touchPlacementRef.current=null;setPlacementCursor(null);return;}
@@ -642,7 +666,7 @@ export default function BacktestingWorkspace() {
               const drawing:ChartDrawing={id:`${Date.now()}-${Math.random().toString(36).slice(2,7)}`,kind:drawingTool as ChartDrawing["kind"],time1:start.time,price1:start.price,time2:end.time,price2:end.price,...(start.normalizedOnly||end.normalizedOnly?{nx1:start.nx,ny1:start.ny,nx2:end.nx,ny2:end.ny}:{}),color:drawingColor,fill:drawingFill,lineWidth:drawingWidth};
               setDrawings(items=>[...items,drawing]);setSelectedDrawingId(drawing.id);setFloatingToolbarPosition(null);setDrawingTool("cursor");setChartPanel(null);
             }}
-            onPointerCancel={() => {finishDrawingMove();positionDragRef.current=null;setPositionPreview(null);setDragStart(null);setDrawingPreviewPoint(null);touchPlacementRef.current=null;setPlacementCursor(null);setDrawingTool("cursor");setChartPanel(null);}}>
+            onPointerCancel={() => {finishDrawingMove();finishTradeLevelDrag();positionDragRef.current=null;setPositionPreview(null);setDragStart(null);setDrawingPreviewPoint(null);touchPlacementRef.current=null;setPlacementCursor(null);setDrawingTool("cursor");setChartPanel(null);}}>
             {placementCursor && drawingTool !== "cursor" && <g pointerEvents="none" className="edge-placement-crosshair">
               <line x1={placementCursor.x-8} y1={placementCursor.y} x2={placementCursor.x+8} y2={placementCursor.y} stroke="#f4c76b" strokeWidth="1.2"/>
               <line x1={placementCursor.x} y1={placementCursor.y-8} x2={placementCursor.x} y2={placementCursor.y+8} stroke="#f4c76b" strokeWidth="1.2"/>
@@ -654,13 +678,19 @@ export default function BacktestingWorkspace() {
               const stopY = priceToY(trade.stop), targetY = priceToY(trade.target);
               const entryY = priceToY(trade.entry);
               const entryX = chartRef.current?.timeScale().timeToCoordinate(trade.entryTime as UTCTimestamp) ?? 0;
-              return <g key={`levels-${trade.id}`}>
+              const selected = selectedTradeId === trade.id;
+              const risk = Math.abs(trade.entry - trade.stop);
+              const reward = Math.abs(trade.target - trade.entry);
+              const rr = risk > 0 ? reward / risk : 0;
+              return <g key={`levels-${trade.id}`} onPointerDown={(event)=>{event.stopPropagation();setSelectedTradeId(trade.id);setSelectedDrawingId("");}}>
                 {entryY !== null && stopY !== null && <rect x={entryX} y={Math.min(entryY,stopY)} width={Math.max(1,chartSize.width-entryX)} height={Math.abs(stopY-entryY)} fill="#ef6475" fillOpacity=".13" stroke="#ef6475" strokeOpacity=".75" />}
                 {entryY !== null && targetY !== null && <rect x={entryX} y={Math.min(entryY,targetY)} width={Math.max(1,chartSize.width-entryX)} height={Math.abs(targetY-entryY)} fill="#22b58c" fillOpacity=".13" stroke="#22b58c" strokeOpacity=".75" />}
                 {entryY !== null && <line x1={entryX} y1={entryY} x2={chartSize.width} y2={entryY} stroke="#d7dfeb" strokeWidth="1" strokeDasharray="4 3" />}
                 {stopY !== null && <line x1={entryX} y1={stopY} x2={chartSize.width} y2={stopY} stroke="#ef6475" strokeWidth="1.5" />}
                 {targetY !== null && <line x1={entryX} y1={targetY} x2={chartSize.width} y2={targetY} stroke="#22b58c" strokeWidth="1.5" />}
-                <text x={Math.min(chartSize.width-100,entryX+8)} y={entryY===null?12:entryY-6} fill="#e8eef7" fontSize="10">{trade.side.toUpperCase()} · {trade.exit===undefined?"OPEN":(trade.result||"").toUpperCase()}</text>
+                <text x={Math.min(chartSize.width-140,entryX+8)} y={entryY===null?12:entryY-6} fill="#e8eef7" fontSize="10">{trade.side.toUpperCase()} · {trade.exit===undefined?"OPEN":(trade.result||"").toUpperCase()} · RR 1:{rr.toFixed(2)}</text>
+                {selected && stopY !== null && <circle cx={Math.min(chartSize.width-18,Math.max(entryX+10,chartSize.width-28))} cy={stopY} r="7" fill="#ef6475" stroke="#fff" strokeWidth="1.5" style={{cursor:"ns-resize",touchAction:"none"}} onPointerDown={(event)=>startTradeLevelDrag(event,trade,"stop")}/>}
+                {selected && targetY !== null && <circle cx={Math.min(chartSize.width-18,Math.max(entryX+10,chartSize.width-28))} cy={targetY} r="7" fill="#22b58c" stroke="#fff" strokeWidth="1.5" style={{cursor:"ns-resize",touchAction:"none"}} onPointerDown={(event)=>startTradeLevelDrag(event,trade,"target")}/>}
               </g>;
             })}
             {drawings.map((drawing) => {
