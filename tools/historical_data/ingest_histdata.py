@@ -113,7 +113,7 @@ def build_gap_report(candles: list[dict]) -> dict:
 
 
 def ingest(input_path: Path, output_dir: Path, symbol: str, offset_hours: float = -5,
-           swap_mode: str = "auto") -> dict:
+           swap_mode: str = "auto", license_status: str = "UNVERIFIED_DO_NOT_REDISTRIBUTE") -> dict:
     candles, input_rows, unique_ticks, swapped = aggregate_ticks(iter_ticks(input_path, offset_hours), swap_mode)
     output_dir.mkdir(parents=True, exist_ok=True)
     symbol = symbol.upper().replace("/", "")
@@ -130,7 +130,7 @@ def ingest(input_path: Path, output_dir: Path, symbol: str, offset_hours: float 
         "schemaVersion": 1, "symbol": symbol, "timeframe": "1m",
         "sourceFile": input_path.name,
         "sourceFormat": "HistData Generic ASCII tick CSV",
-        "sourceLicenseStatus": "UNVERIFIED_DO_NOT_REDISTRIBUTE",
+        "sourceLicenseStatus": license_status,
         "timestampConvention": f"fixed UTC{offset_hours:+g} source time converted to UTC",
         "quoteColumnsSwapped": swapped, "swapMode": swap_mode,
         "inputRows": input_rows, "uniqueTicks": unique_ticks,
