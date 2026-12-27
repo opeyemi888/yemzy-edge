@@ -1,0 +1,29 @@
+name: Historical data engine tests
+
+on:
+  push:
+    branches: [edge/auth-foundation]
+    paths:
+      - "tools/historical_data/**"
+      - ".github/workflows/historical-data-engine.yml"
+  pull_request:
+    branches: [edge/auth-foundation]
+    paths:
+      - "tools/historical_data/**"
+      - ".github/workflows/historical-data-engine.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run ingestion tests
+        working-directory: tools/historical_data
+        run: python -m unittest -v
