@@ -528,3 +528,55 @@
  .backtest-tool-edit-controls{display:none}
  .backtest-replay-panel{max-height:45dvh}
 }
+
+
+/* Compact TradingView-inspired bottom controls with overlay panels */
+.backtest-workspace-screen .backtest-chart-panel{position:relative!important}
+.backtest-workspace-screen .backtest-chart-drawing-tools{
+  order:2!important;display:flex!important;flex-direction:row!important;align-items:center!important;
+  justify-content:flex-start!important;gap:7px!important;min-height:46px!important;height:46px!important;
+  padding:5px 9px!important;overflow-x:auto!important;overflow-y:hidden!important;white-space:nowrap!important;
+  border-top:1px solid #263447!important;border-bottom:1px solid #263447!important;background:#0d1726!important;
+  scrollbar-width:none!important;
+}
+.backtest-workspace-screen .backtest-chart-drawing-tools::-webkit-scrollbar{display:none}
+.backtest-workspace-screen .backtest-chart-drawing-tools>button{
+  display:inline-flex!important;flex:0 0 auto!important;align-items:center!important;justify-content:center!important;gap:6px!important;
+  min-width:66px!important;min-height:33px!important;padding:4px 11px!important;border:1px solid #30435a!important;
+  border-radius:7px!important;background:#17263a!important;color:#dce6f3!important;font-size:10px!important;
+}
+.backtest-workspace-screen .backtest-chart-drawing-tools>button.active{border-color:#7180e4!important;background:#29345d!important;color:#fff!important}
+.chart-control-icon{font-size:16px;line-height:1}
+.chart-replay-soon{opacity:.72}
+.chart-tools-popover{
+  position:absolute;z-index:35;left:9px;right:9px;bottom:54px;display:grid;gap:10px;
+  max-height:min(42dvh,330px);overflow:auto;padding:12px;border:1px solid #3a4c66;border-radius:11px;
+  background:rgba(16,28,44,.98);box-shadow:0 16px 42px rgba(0,0,0,.55);color:#e8eef7;
+  backdrop-filter:blur(14px);
+}
+.chart-popover-heading{display:grid;gap:3px}
+.chart-popover-heading strong{font-size:12px;color:#f5f7fb}
+.chart-popover-heading span{font-size:9px;color:#91a1b7}
+.chart-timeframe-options{display:flex;flex-wrap:wrap;gap:7px}
+.chart-timeframe-options button{min-width:54px;min-height:34px;padding:5px 10px;border:1px solid #34465d;border-radius:7px;background:#17263a;color:#cbd7e6;font-size:10px;font-weight:750}
+.chart-timeframe-options button.active{border-color:#7381e6;background:#303a68;color:#fff}
+.chart-tools-popover .backtest-tool-category-strip,.chart-tools-popover .backtest-tool-items{width:100%;padding:2px 0 5px;overflow-x:auto;scrollbar-width:thin}
+.chart-tools-popover .backtest-tool-category-strip button{flex:none;min-height:30px;padding:5px 11px}
+.chart-tools-popover .backtest-tool-item>button:first-child{min-height:34px}
+.backtest-workspace-screen .backtest-tool-edit-controls{
+  order:3!important;display:flex!important;flex:0 0 auto!important;align-items:center!important;gap:9px!important;
+  min-height:39px!important;padding:5px 9px!important;overflow-x:auto!important;white-space:nowrap!important;
+  border-top:1px solid #28394e!important;background:#101c2b!important;
+}
+.backtest-tool-edit-controls .drawing-edit-title{flex:none;color:#aab8ca;font-size:9px;font-weight:750}
+.backtest-workspace-screen .backtest-tool-edit-controls label{flex:none}
+@media(max-width:680px){
+ .backtest-workspace-screen .backtest-chart-drawing-tools{min-height:43px!important;height:43px!important;padding:4px 6px!important}
+ .backtest-workspace-screen .backtest-chart-drawing-tools>button{min-height:32px!important;min-width:60px!important;padding:4px 9px!important}
+ .chart-tools-popover{left:5px;right:5px;bottom:49px;max-height:46dvh;padding:9px}
+ .chart-timeframe-options{gap:6px}
+ .chart-timeframe-options button{min-width:48px;min-height:32px}
+}
+@media(max-width:680px) and (orientation:landscape){
+ .chart-tools-popover{max-height:54dvh;bottom:47px}
+}
