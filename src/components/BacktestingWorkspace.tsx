@@ -12,7 +12,9 @@ const SESSION_KEY = "yemzy-edge-backtest-session-v1";
 const FX_PAIR_GROUPS: Record<string, string[]> = {"Major pairs":["EUR/USD","GBP/USD","USD/JPY","USD/CHF","USD/CAD","AUD/USD","NZD/USD"],"Minor pairs":["EUR/GBP","EUR/JPY","EUR/CHF","EUR/CAD","EUR/AUD","EUR/NZD","GBP/JPY","GBP/CHF","GBP/CAD","GBP/AUD","GBP/NZD","AUD/JPY","AUD/CHF","AUD/CAD","AUD/NZD","NZD/JPY","NZD/CHF","NZD/CAD","CAD/JPY","CAD/CHF","CHF/JPY"],"European crosses":["EUR/PLN","EUR/HUF","EUR/CZK","EUR/SEK","EUR/NOK","EUR/DKK","EUR/TRY","GBP/PLN","GBP/SEK","GBP/NOK","GBP/TRY","CHF/PLN"],"Asia-Pacific":["USD/CNH","USD/SGD","USD/HKD","USD/KRW","USD/INR","USD/THB","USD/TWD","USD/IDR","USD/PHP","AUD/SGD","AUD/NZD","NZD/SGD","SGD/JPY","CNH/JPY"],"Emerging markets":["USD/MXN","USD/ZAR","USD/TRY","USD/BRL","USD/PLN","USD/HUF","USD/CZK","USD/SEK","USD/NOK","USD/DKK","USD/ILS","USD/SAR","USD/AED","USD/EGP","USD/NGN","USD/KES"]};
 const FX_PAIRS = Object.values(FX_PAIR_GROUPS).flat();
 const MARKET_INSTRUMENTS: Record<string, string[]> = { Forex: FX_PAIRS, Crypto: ["BTC/USDT","ETH/USDT","BNB/USDT","SOL/USDT","XRP/USDT","ADA/USDT","DOGE/USDT","AVAX/USDT"], Metals: ["XAU/USD","XAG/USD","XPT/USD","XPD/USD"], Indices: ["US100","US500","US30","GER40","UK100","JP225","AUS200"], Stocks: ["AAPL","MSFT","NVDA","TSLA","AMZN","GOOGL","META","NFLX"] };
-type ChartDrawing = { id: string; kind: "trend" | "ray" | "horizontal" | "vertical" | "rectangle"; time1: number; price1: number; time2: number; price2: number; color: string; fill: string; lineWidth: number };
+type ChartTool = "cursor" | "trend" | "ray" | "horizontal" | "vertical" | "rectangle" | "circle" | "triangle" | "long-position" | "short-position";
+type ChartDrawing = { id: string; kind: "trend" | "ray" | "horizontal" | "vertical" | "rectangle" | "circle" | "triangle"; time1: number; price1: number; time2: number; price2: number; color: string; fill: string; lineWidth: number };
+const TOOL_CATEGORIES = [{ id: "cursor", label: "Cursor", tools: [{ id: "cursor", label: "Cursor" }] }, { id: "trend", label: "Trend line", tools: [{ id: "trend", label: "Trend line" }, { id: "horizontal", label: "Horizontal line" }, { id: "ray", label: "Ray" }, { id: "vertical", label: "Vertical line" }] }, { id: "shapes", label: "Shapes", tools: [{ id: "rectangle", label: "Rectangle" }, { id: "circle", label: "Circle" }, { id: "triangle", label: "Triangle" }] }, { id: "positions", label: "Positions", tools: [{ id: "long-position", label: "Long position" }, { id: "short-position", label: "Short position" }] }] as const;
 
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -213,9 +215,12 @@ export default function BacktestingWorkspace() {
   const [fxSearch, setFxSearch] = useState("");
 
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
-  const [showBacktestingTools, setShowBacktestingTools] = useState(false);
+  const [showReplayControls, setShowReplayControls] = useState(false);
+  const [toolCategory, setToolCategory] = useState("cursor");
+  const [favouriteTools, setFavouriteTools] = useState<string[]>([]);
+  const positionDragRef = useRef<{ time: number; price: number } | null>(null);
   const [showDataLibrary, setShowDataLibrary] = useState(false);
-  const [drawingTool, setDrawingTool] = useState<"cursor" | "trend" | "ray" | "horizontal" | "vertical" | "rectangle">("cursor");
+  const [drawingTool, setDrawingTool] = useState<ChartTool>("cursor");
   const [drawings, setDrawings] = useState<ChartDrawing[]>([]);
   const [pendingDrawing, setPendingDrawing] = useState<{time:number;price:number}|null>(null);
   const [drawingColor, setDrawingColor] = useState("#f4c76b");
@@ -230,9 +235,7 @@ export default function BacktestingWorkspace() {
   const [speed, setSpeed] = useState(1);
   const [status, setStatus] = useState("Import a HistData tick CSV, YEMZY EDGE .jsonl.gz dataset, or supported OHLC CSV to begin.");
   const [busy, setBusy] = useState(false);
-  const [side, setSide] = useState<"long" | "short">("long");
-  const [stopDistance, setStopDistance] = useState("0.0020");
-  const [targetDistance, setTargetDistance] = useState("0.0040");
+  const [positionPreview, setPositionPreview] = useState<{ start: { time: number; price: number }; end: { time: number; price: number }; side: "long" | "short" } | null>(null);
   const [trades, setTrades] = useState<SimTrade[]>([]);
   const [sessionName, setSessionName] = useState("My first backtest");
   const [savedMessage, setSavedMessage] = useState("");
@@ -255,6 +258,8 @@ export default function BacktestingWorkspace() {
   }, [selectedId]);
 
   useEffect(() => { refreshDatasets().catch((error) => setStatus(error instanceof Error ? error.message : "Could not load local datasets.")); }, [refreshDatasets]);
+  useEffect(() => { try { const saved = JSON.parse(localStorage.getItem("yemzy-edge-chart-favourites-v1") || "[]"); if (Array.isArray(saved)) setFavouriteTools(saved.filter((item): item is string => typeof item === "string")); } catch { setFavouriteTools([]); } }, []);
+  useEffect(() => { localStorage.setItem("yemzy-edge-chart-favourites-v1", JSON.stringify(favouriteTools)); }, [favouriteTools]);
 
   useEffect(() => {
     if (!selectedId) { setCandles([]); setCursor(0); return; }
@@ -486,20 +491,24 @@ export default function BacktestingWorkspace() {
     } finally { setBusy(false); }
   }
 
-  function addTrade() {
-    if (!current) return;
-    const stopGap = Number(stopDistance);
-    const targetGap = Number(targetDistance);
-    if (!Number.isFinite(stopGap) || !Number.isFinite(targetGap) || stopGap <= 0 || targetGap <= 0) {
-      setStatus("Enter positive stop-loss and take-profit distances in price units."); return;
-    }
-    const entry = side === "long" ? (current.askClose ?? current.close) : current.close;
-    const direction = side === "long" ? 1 : -1;
-    setTrades((previous) => [...previous, {
-      id: `trade-${Date.now()}`, side, entryTime: current.time, entry,
-      stop: entry - direction * stopGap, target: entry + direction * targetGap,
-    }]);
-    setStatus(`${side.toUpperCase()} simulated at ${entry}. Future candles remain hidden until replay advances.`);
+  function addPositionFromDrag(start: { time: number; price: number }, end: { time: number; price: number }, positionSide: "long" | "short") {
+    const distance = Math.abs(end.price - start.price);
+    if (!Number.isFinite(distance) || distance <= 0) return;
+    const direction = positionSide === "long" ? 1 : -1;
+    const entry = start.price;
+    const trade: SimTrade = { id: `trade-${Date.now()}`, side: positionSide, entryTime: start.time, entry, stop: entry - direction * distance, target: entry + direction * distance };
+    setTrades((previous) => [...previous, trade]);
+    setStatus(`${positionSide.toUpperCase()} practice position placed on the chart. Resume replay to follow its outcome.`);
+    setDrawingTool("cursor"); setToolCategory("cursor"); setPositionPreview(null);
+  }
+  function toggleFavourite(tool: string) { setFavouriteTools((items) => items.includes(tool) ? items.filter((item) => item !== tool) : [...items, tool]); }
+  function pointAt(clientX: number, clientY: number) {
+    if (!chartHost.current || !chartRef.current || !seriesRef.current) return null;
+    const rect = chartHost.current.getBoundingClientRect();
+    const time = chartRef.current.timeScale().coordinateToTime(clientX - rect.left);
+    const price = (seriesRef.current as typeof seriesRef.current & { coordinateToPrice?: (coordinate: number) => number | null })?.coordinateToPrice?.(clientY - rect.top);
+    if (typeof time !== "number" || price === null || price === undefined || !Number.isFinite(price)) return null;
+    return { time, price };
   }
 
   function saveSession() {
@@ -545,20 +554,15 @@ export default function BacktestingWorkspace() {
         <div className="backtest-library-actions"><button type="button" onClick={()=>setShowDataLibrary(false)}>Close library</button></div>
       </div>}
       {workspaceOpen && <div className="backtest-workspace-screen">
-      <div className="backtest-workspace-topbar"><button type="button" onClick={() => {setWorkspaceOpen(false);setShowBacktestingTools(false);}}>← Markets</button><div><strong>{selectedSymbol}</strong><span>{selectedDataset ? `${selectedDataset.count.toLocaleString()} local candles` : "No local historical data"}</span></div><button type="button" onClick={() => setShowDataLibrary((value) => !value)}>＋ Data</button></div>
+      <div className="backtest-workspace-topbar"><button type="button" onClick={() => {setWorkspaceOpen(false);setShowReplayControls(false);}}>← Markets</button><div><strong>{selectedSymbol}</strong><span>{selectedDataset ? `${selectedDataset.count.toLocaleString()} local candles` : "No local historical data"}</span></div><button type="button" onClick={() => setShowDataLibrary((value) => !value)}>＋ Data</button></div>
       <div className="backtest-chart-layout">
 
         <div className="backtest-chart-panel">
         <div className="backtest-chart-toolbar"><div><strong>{selectedDataset?.symbol || selectedSymbol}</strong><span>{timeframe} · {current ? formatDate(current.time) : "No replay loaded"}</span></div><button type="button" className="backtest-expand-chart" onClick={() => { const target = chartHost.current?.parentElement; if (target && !document.fullscreenElement) void target.requestFullscreen?.(); else if (document.fullscreenElement) void document.exitFullscreen?.(); }} aria-label="Expand chart">⛶</button></div>
-        <div className={`backtest-chart-canvas ${drawingTool === "cursor" ? "drawing-cursor" : "drawing-active"}`} ref={chartHost} onClick={(event) => {
-          if (drawingTool === "cursor" || !chartHost.current || !chartRef.current || !seriesRef.current) return;
-          const rect = chartHost.current.getBoundingClientRect();
-          const x = event.clientX - rect.left;
-          const y = event.clientY - rect.top;
-          const rawTime = chartRef.current.timeScale().coordinateToTime(x);
-          const price = (seriesRef.current as typeof seriesRef.current & { coordinateToPrice?: (coordinate: number) => number | null })?.coordinateToPrice?.(y);
-          if (typeof rawTime !== "number" || price === null || price === undefined || !Number.isFinite(price)) return;
-          const point = { time: rawTime, price };
+        <div className={`backtest-chart-canvas ${drawingTool === "cursor" ? "drawing-cursor" : "drawing-active"}`} ref={chartHost} onPointerDown={(event) => {
+          if (drawingTool === "cursor" || drawingTool === "long-position" || drawingTool === "short-position") return;
+          const point = pointAt(event.clientX, event.clientY);
+          if (!point) return;
           const makeDrawing = (kind: ChartDrawing["kind"], first: {time:number;price:number}, second: {time:number;price:number}): ChartDrawing => ({
             id: `${Date.now()}-${Math.random().toString(36).slice(2,7)}`, kind,
             time1: first.time, price1: first.price, time2: second.time, price2: second.price,
@@ -574,16 +578,31 @@ export default function BacktestingWorkspace() {
           const drawing = makeDrawing(drawingTool, pendingDrawing, point);
           setDrawings((items) => [...items, drawing]);
           setSelectedDrawingId(drawing.id); setPendingDrawing(null); setDrawingTool("cursor");
-        }}>
+        }} onPointerMove={(event) => {
+          if (!positionDragRef.current || (drawingTool !== "long-position" && drawingTool !== "short-position")) return;
+          const end = pointAt(event.clientX, event.clientY);
+          if (end) setPositionPreview({ start: positionDragRef.current, end, side: drawingTool === "long-position" ? "long" : "short" });
+        }} onPointerUp={(event) => {
+          if (!positionDragRef.current || (drawingTool !== "long-position" && drawingTool !== "short-position")) return;
+          const start = positionDragRef.current; positionDragRef.current = null;
+          const end = pointAt(event.clientX, event.clientY);
+          if (end) addPositionFromDrag(start, end, drawingTool === "long-position" ? "long" : "short"); else setPositionPreview(null);
+        }} onPointerCancel={() => { positionDragRef.current = null; setPositionPreview(null); }}>
           {!candles.length && <div className="backtest-chart-empty">{busy ? "Loading historical candles…" : selectedDataset ? "No candles in this date range." : "No local history for this pair yet. Import historical data to populate the chart."}</div>}
           <svg className="backtest-drawing-layer" viewBox={`0 0 ${chartSize.width} ${chartSize.height}`} aria-label="Chart drawings">
             {trades.map((trade) => {
               const priceToY = (seriesRef.current as typeof seriesRef.current & {priceToCoordinate?:(price:number)=>number|null})?.priceToCoordinate;
               if (!priceToY) return null;
               const stopY = priceToY(trade.stop), targetY = priceToY(trade.target);
+              const entryY = priceToY(trade.entry);
+              const entryX = chartRef.current?.timeScale().timeToCoordinate(trade.entryTime as UTCTimestamp) ?? 0;
               return <g key={`levels-${trade.id}`}>
-                {stopY !== null && <line x1="0" y1={stopY} x2={chartSize.width} y2={stopY} stroke="#ef6475" strokeWidth="1.5" strokeDasharray="6 4" />}
-                {targetY !== null && <line x1="0" y1={targetY} x2={chartSize.width} y2={targetY} stroke="#22b58c" strokeWidth="1.5" strokeDasharray="6 4" />}
+                {entryY !== null && stopY !== null && <rect x={entryX} y={Math.min(entryY,stopY)} width={Math.max(1,chartSize.width-entryX)} height={Math.abs(stopY-entryY)} fill="#ef6475" fillOpacity=".13" stroke="#ef6475" strokeOpacity=".75" />}
+                {entryY !== null && targetY !== null && <rect x={entryX} y={Math.min(entryY,targetY)} width={Math.max(1,chartSize.width-entryX)} height={Math.abs(targetY-entryY)} fill="#22b58c" fillOpacity=".13" stroke="#22b58c" strokeOpacity=".75" />}
+                {entryY !== null && <line x1={entryX} y1={entryY} x2={chartSize.width} y2={entryY} stroke="#d7dfeb" strokeWidth="1" strokeDasharray="4 3" />}
+                {stopY !== null && <line x1={entryX} y1={stopY} x2={chartSize.width} y2={stopY} stroke="#ef6475" strokeWidth="1.5" />}
+                {targetY !== null && <line x1={entryX} y1={targetY} x2={chartSize.width} y2={targetY} stroke="#22b58c" strokeWidth="1.5" />}
+                <text x={Math.min(chartSize.width-100,entryX+8)} y={entryY===null?12:entryY-6} fill="#e8eef7" fontSize="10">{trade.side.toUpperCase()} · {trade.exit===undefined?"OPEN":(trade.result||"").toUpperCase()}</text>
               </g>;
             })}
             {drawings.map((drawing) => {
@@ -593,6 +612,8 @@ export default function BacktestingWorkspace() {
               if (drawing.kind === "horizontal") return <line key={drawing.id} x1={0} y1={p.y1} x2={chartSize.width} y2={p.y1} {...common} />;
               if (drawing.kind === "vertical") return <line key={drawing.id} x1={p.x1} y1={0} x2={p.x1} y2={chartSize.height} {...common} />;
               if (drawing.kind === "rectangle") return <rect key={drawing.id} x={Math.min(p.x1,p.x2)} y={Math.min(p.y1,p.y2)} width={Math.max(1,Math.abs(p.x2-p.x1))} height={Math.max(1,Math.abs(p.y2-p.y1))} stroke={drawing.color} strokeWidth={drawing.lineWidth} fill={drawing.fill} fillOpacity={0.18} vectorEffect="non-scaling-stroke" />;
+              if (drawing.kind === "circle") return <ellipse key={drawing.id} cx={(p.x1+p.x2)/2} cy={(p.y1+p.y2)/2} rx={Math.max(1,Math.abs(p.x2-p.x1)/2)} ry={Math.max(1,Math.abs(p.y2-p.y1)/2)} stroke={drawing.color} strokeWidth={drawing.lineWidth} fill={drawing.fill} fillOpacity={0.12} vectorEffect="non-scaling-stroke" />;
+              if (drawing.kind === "triangle") return <polygon key={drawing.id} points={`${(p.x1+p.x2)/2},${Math.min(p.y1,p.y2)} ${Math.max(p.x1,p.x2)},${Math.max(p.y1,p.y2)} ${Math.min(p.x1,p.x2)},${Math.max(p.y1,p.y2)}`} stroke={drawing.color} strokeWidth={drawing.lineWidth} fill={drawing.fill} fillOpacity={0.12} vectorEffect="non-scaling-stroke" />;
               if (drawing.kind === "ray") {
                 const endY = p.x2 === p.x1 ? p.y2 : p.y1 + ((p.y2-p.y1)/(p.x2-p.x1))*(chartSize.width-p.x1);
                 return <line key={drawing.id} x1={p.x1} y1={p.y1} x2={chartSize.width} y2={endY} {...common} />;
@@ -600,21 +621,14 @@ export default function BacktestingWorkspace() {
               return <line key={drawing.id} x1={p.x1} y1={p.y1} x2={p.x2} y2={p.y2} {...common} />;
             })}
             {pendingDrawing && <circle cx={chartRef.current?.timeScale().timeToCoordinate(pendingDrawing.time as UTCTimestamp) ?? 0} cy={(seriesRef.current as typeof seriesRef.current & {priceToCoordinate?:(price:number)=>number|null})?.priceToCoordinate?.(pendingDrawing.price) ?? 0} r="5" fill={drawingColor} stroke="#111827" strokeWidth="2" />}
+            {positionPreview && (() => { const y0=(seriesRef.current as typeof seriesRef.current & {priceToCoordinate?:(price:number)=>number|null})?.priceToCoordinate?.(positionPreview.start.price); const y1=(seriesRef.current as typeof seriesRef.current & {priceToCoordinate?:(price:number)=>number|null})?.priceToCoordinate?.(positionPreview.end.price); const x=chartRef.current?.timeScale().timeToCoordinate(positionPreview.start.time as UTCTimestamp) ?? 0; if(y0===null||y0===undefined||y1===null||y1===undefined)return null; return <g><rect x={x} y={Math.min(y0,y1)} width={Math.max(1,chartSize.width-x)} height={Math.abs(y0-y1)} fill="#22b58c" fillOpacity=".16" stroke="#22b58c" strokeDasharray="4 3"/><rect x={x} y={Math.min(y0,y1)} width={Math.max(1,chartSize.width-x)} height={Math.abs(y0-y1)} fill="#ef6475" fillOpacity=".16" stroke="#ef6475" strokeDasharray="4 3" transform={positionPreview.side==="short"?"translate(0 0)":undefined}/></g>; })()}
           </svg>
         </div>
-        <div className="backtest-chart-drawing-tools" aria-label="Drawing style and edit controls">
-          <span>DRAW</span>
-          {([["cursor","↖ Cursor"],["trend","／ Trend"],["ray","↗ Ray"],["horizontal","— Horizontal"],["vertical","│ Vertical"],["rectangle","▭ Rectangle"]] as const).map(([tool,label]) => <button key={tool} type="button" className={drawingTool===tool?"active":""} aria-pressed={drawingTool===tool} onClick={() => {setDrawingTool(tool);setPendingDrawing(null);}}>{label}</button>)}
-          <label className="drawing-color-control">Line <input aria-label="Drawing line colour" type="color" value={drawingColor} onChange={(event) => setDrawingColor(event.target.value)} /></label>
-          <label className="drawing-color-control">Fill <input aria-label="Rectangle fill colour" type="color" value={drawingFill} onChange={(event) => setDrawingFill(event.target.value)} /></label>
-          <label className="drawing-width-control">Width <select aria-label="Drawing line width" value={drawingWidth} onChange={(event) => setDrawingWidth(Number(event.target.value))}><option value={1}>1px</option><option value={2}>2px</option><option value={3}>3px</option><option value={4}>4px</option></select></label>
-          <button type="button" disabled={!selectedDrawingId} onClick={() => {setDrawings((items)=>items.filter((item)=>item.id!==selectedDrawingId));setSelectedDrawingId("");}}>Delete selected</button>
-          <button type="button" disabled={!drawings.length} onClick={() => {setDrawings((items)=>items.slice(0,-1));setSelectedDrawingId("");}}>Undo</button>
-          <button type="button" disabled={!drawings.length} onClick={() => {setDrawings([]);setSelectedDrawingId("");setPendingDrawing(null);}}>Clear all</button>
-          <small>{drawingTool==="trend"||drawingTool==="ray"||drawingTool==="rectangle"?"Tap two chart points to place this drawing.":drawingTool==="horizontal"?"Tap once to place a price level.":drawingTool==="vertical"?"Tap once to place a time marker.":"Choose a tool, colour and width, then annotate the chart. Drawings are anchored to chart time and price."}</small>
+        <div className="backtest-chart-drawing-tools" aria-label="Chart drawing tools">
+          <div className="backtest-tool-category-strip"><button type="button" className={toolCategory==="favorites"?"active":""} onClick={()=>setToolCategory("favorites")}>★ Favourites</button>{TOOL_CATEGORIES.map((category)=><button type="button" key={category.id} className={toolCategory===category.id?"active":""} onClick={()=>setToolCategory(category.id)}>{category.label}</button>)}</div>
+          <div className="backtest-tool-items">{(toolCategory==="favorites"?TOOL_CATEGORIES.flatMap((category)=>category.tools).filter((tool)=>favouriteTools.includes(tool.id)):TOOL_CATEGORIES.find((category)=>category.id===toolCategory)?.tools||[]).map((tool)=><div className="backtest-tool-item" key={tool.id}><button type="button" className={drawingTool===tool.id?"active":""} aria-pressed={drawingTool===tool.id} onClick={()=>{setDrawingTool(tool.id as ChartTool);setPendingDrawing(null);setPositionPreview(null);positionDragRef.current=null;}}>{tool.label}</button>{tool.id!=="cursor"&&<button type="button" className="backtest-favourite-toggle" aria-label={favouriteTools.includes(tool.id)?"Remove from favourites":"Add to favourites"} onClick={()=>toggleFavourite(tool.id)}>{favouriteTools.includes(tool.id)?"★":"☆"}</button>}</div>)}{toolCategory==="favorites"&&favouriteTools.length===0&&<span className="backtest-favourites-empty">Star a tool to keep it here.</span>}</div>
+          <div className="backtest-tool-edit-controls"><label>Line <input aria-label="Drawing line colour" type="color" value={drawingColor} onChange={(event)=>setDrawingColor(event.target.value)}/></label><label>Fill <input aria-label="Drawing fill colour" type="color" value={drawingFill} onChange={(event)=>setDrawingFill(event.target.value)}/></label><label>Width <select aria-label="Drawing line width" value={drawingWidth} onChange={(event)=>setDrawingWidth(Number(event.target.value))}><option value={1}>1px</option><option value={2}>2px</option><option value={3}>3px</option><option value={4}>4px</option></select></label><button type="button" disabled={!selectedDrawingId} onClick={()=>{setDrawings((items)=>items.filter((item)=>item.id!==selectedDrawingId));setSelectedDrawingId("");}}>Delete</button><button type="button" disabled={!drawings.length} onClick={()=>{setDrawings((items)=>items.slice(0,-1));setSelectedDrawingId("");}}>Undo</button><button type="button" disabled={!drawings.length} onClick={()=>{setDrawings([]);setSelectedDrawingId("");setPendingDrawing(null);}}>Clear all</button></div>
         </div>
-        <div className="backtest-replay-controls"><button type="button" onClick={() => { setPlaying(false); setCursor(0); }} disabled={!candles.length}>↺ Reset</button><button type="button" onClick={stepBack} disabled={!candles.length || cursor === 0}>◀ Step back</button><button type="button" className="backtest-play-button" onClick={() => setPlaying((value) => !value)} disabled={!candles.length || cursor >= candles.length - 1}>{playing ? "Ⅱ Pause" : "▶ Play"}</button><button type="button" onClick={stepForward} disabled={!candles.length || cursor >= candles.length - 1}>Step forward ▶</button><label>Speed<select value={speed} onChange={(event) => setSpeed(Number(event.target.value))}><option value={0.5}>0.5×</option><option value={1}>1×</option><option value={2}>2×</option><option value={5}>5×</option><option value={10}>10×</option></select></label></div>
-        <div className="backtest-progress"><span>{candles.length ? `Candle ${(cursor + 1).toLocaleString()} of ${candles.length.toLocaleString()}` : "Waiting for data"}</span><input aria-label="Replay position" type="range" min="0" max={Math.max(0, candles.length - 1)} value={cursor} disabled={!candles.length} onChange={(event) => { setPlaying(false); setCursor(Number(event.target.value)); }} /><span>{candles.length ? `${Math.round(((cursor + 1) / candles.length) * 100)}%` : "0%"}</span></div>
         </div>
       </div>
       <div className="backtest-timeframe-bar backtest-timeframe-bottom" aria-label="Chart timeframe">
@@ -622,12 +636,8 @@ export default function BacktestingWorkspace() {
         {["1m","5m","15m","30m","1h","4h","1D","1W","1M"].map((item) => <button type="button" key={item} className={timeframe === item ? "active" : ""} aria-pressed={timeframe === item} onClick={() => setTimeframe(item)}>{item}</button>)}
       </div>
 
-      <button type="button" className="backtest-tools-toggle" aria-expanded={showBacktestingTools} onClick={() => setShowBacktestingTools((value) => !value)}>{showBacktestingTools ? "Close backtesting tools" : "＋ Backtesting tools"}</button>
-      {showBacktestingTools && <div className="backtest-tool-drawer">
-        <div className="backtest-order-form"><div className="backtest-tool-heading"><strong>Simulated trade</strong><span>Stop-loss and take-profit levels appear on the chart.</span></div><div className="backtest-side-switch"><button type="button" className={side === "long" ? "active" : ""} onClick={() => setSide("long")}>Buy / Long</button><button type="button" className={side === "short" ? "active" : ""} onClick={() => setSide("short")}>Sell / Short</button></div><label>Stop loss distance<input inputMode="decimal" value={stopDistance} onChange={(event) => setStopDistance(event.target.value)} /></label><label>Take profit distance<input inputMode="decimal" value={targetDistance} onChange={(event) => setTargetDistance(event.target.value)} /></label><button type="button" className="backtest-open-trade" disabled={!current} onClick={addTrade}>Place simulated trade</button></div>
-        <div className="backtest-tool-summary"><div><span>Closed trades</span><strong>{completedTrades.length}</strong></div><div><span>Win rate</span><strong>{completedTrades.length ? `${Math.round((wins / completedTrades.length) * 100)}%` : "—"}</strong></div><div><span>Net R</span><strong>{completedTrades.length ? netR.toFixed(2) : "—"}</strong></div><label>Session<input value={sessionName} onChange={(event) => setSessionName(event.target.value)} /></label><button type="button" className="backtest-save-session" disabled={!selectedId} onClick={saveSession}>Save session</button>{savedMessage && <small>{savedMessage}</small>}</div>
-        <div className="backtest-tool-trades"><strong>Trade history</strong>{trades.length ? trades.map((trade) => <div className="backtest-tool-trade-row" key={trade.id}><span>{trade.side.toUpperCase()}</span><span>Entry {trade.entry.toFixed(5)}</span><span>SL {trade.stop.toFixed(5)}</span><span>TP {trade.target.toFixed(5)}</span><span>{trade.exit === undefined ? "OPEN" : `${trade.result?.toUpperCase()} · ${(trade.pnl || 0).toFixed(2)}R`}</span></div>) : <span>No simulated trades yet.</span>}</div>
-      </div>}
+      <button type="button" className="backtest-replay-toggle" aria-expanded={showReplayControls} onClick={()=>{setShowReplayControls((value)=>!value);if(!showReplayControls)setPlaying(false);}}>{showReplayControls?"× Close replay":"▶ Replay"}</button>
+      {showReplayControls&&<div className="backtest-replay-panel"><div className="backtest-replay-controls"><button type="button" onClick={()=>{setPlaying(false);setCursor(0);}} disabled={!candles.length}>↺ Reset</button><button type="button" onClick={stepBack} disabled={!candles.length||cursor===0}>◀ Step back</button><button type="button" className="backtest-play-button" onClick={()=>setPlaying((value)=>!value)} disabled={!candles.length||cursor>=candles.length-1}>{playing?"Ⅱ Pause":"▶ Play"}</button><button type="button" onClick={stepForward} disabled={!candles.length||cursor>=candles.length-1}>Step forward ▶</button><label>Speed<select value={speed} onChange={(event)=>setSpeed(Number(event.target.value))}><option value={0.5}>0.5×</option><option value={1}>1×</option><option value={2}>2×</option><option value={5}>5×</option><option value={10}>10×</option></select></label></div><div className="backtest-progress"><span>{candles.length?`Candle ${(cursor+1).toLocaleString()} of ${candles.length.toLocaleString()}`:"Waiting for data"}</span><input aria-label="Replay position" type="range" min="0" max={Math.max(0,candles.length-1)} value={cursor} disabled={!candles.length} onChange={(event)=>{setPlaying(false);setCursor(Number(event.target.value));}}/><span>{candles.length?`${Math.round(((cursor+1)/candles.length)*100)}%`:"0%"}</span></div><div className="backtest-replay-summary"><div><span>Closed trades</span><strong>{completedTrades.length}</strong></div><div><span>Win rate</span><strong>{completedTrades.length?`${Math.round((wins/completedTrades.length)*100)}%`:"—"}</strong></div><div><span>Net R</span><strong>{completedTrades.length?netR.toFixed(2):"—"}</strong></div><label>Session<input value={sessionName} onChange={(event)=>setSessionName(event.target.value)}/></label><button type="button" disabled={!selectedId} onClick={saveSession}>Save practice session</button>{savedMessage&&<small>{savedMessage}</small>}</div><div className="backtest-replay-trades"><strong>Practice positions</strong>{trades.length?trades.map((trade)=><span key={trade.id}>{trade.side.toUpperCase()} · Entry {trade.entry.toFixed(5)} · SL {trade.stop.toFixed(5)} · TP {trade.target.toFixed(5)} · {trade.exit===undefined?"OPEN":`${trade.result?.toUpperCase()} · ${(trade.pnl||0).toFixed(2)}R`}</span>):<span>No practice positions yet. Choose Long or Short Position from the chart tools.</span>}</div></div>}
       <p className="backtest-status" role="status">{status}</p>
       <p className="backtest-disclaimer">Educational simulation only. Bid/Ask execution is used when tick quotes are available; imported data quality, gaps, broker differences and slippage affect results. When one candle touches both stop and target, EDGE assumes the stop was hit first. No live orders are sent.</p>
       </div>}
