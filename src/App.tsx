@@ -8,10 +8,11 @@ import TradingCalendar from "./components/TradingCalendar";
 import MarketWorkspace from "./components/MarketWorkspace";
 import TradingPlans from "./components/TradingPlans";
 import Companion from "./components/Companion";
+import BacktestingWorkspace from "./components/BacktestingWorkspace";
 import AndroidReleaseNotice from "./components/AndroidReleaseNotice";
 
 type AuthMode = "login" | "signup" | "recovery";
-type Section = "Home" | "Markets" | "Companion" | "Plans" | "Journal" | "More";
+type Section = "Home" | "Markets" | "Companion" | "Plans" | "Journal" | "Backtesting" | "More";
 
 const inspirations = [
   { title: "Every day is a new beginning.", meaning: "A new sunrise brings another opportunity to learn, improve and grow.", image: "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1200&q=85", alt: "Golden sunrise over a peaceful landscape" },
@@ -44,6 +45,7 @@ const navigation: { label: Section; icon: string }[] = [
   { label: "Companion", icon: "✦" },
   { label: "Plans", icon: "▤" },
   { label: "Journal", icon: "▧" },
+  { label: "Backtesting", icon: "◷" },
   { label: "More", icon: "•••" },
 ];
 
@@ -57,7 +59,7 @@ function ComingSoon({ section, onHome }: { section: Section; onHome: () => void 
       <p>We're building this part of your trading workspace carefully. It will appear here when it's ready.</p>
       {section === "More" && (
         <div className="coming-list">
-          {["Account profile", "Settings", "Notifications", "Security & privacy", "Help & support", "About YEMZY EDGE", "Backtesting", "Discipline", "Performance analytics", "Trading psychology"].map((item) => (
+          {["Account profile", "Settings", "Notifications", "Security & privacy", "Help & support", "About YEMZY EDGE", "Discipline", "Performance analytics", "Trading psychology"].map((item) => (
             <div className="coming-list-item" key={item}><span>{item}</span><span>Coming soon</span></div>
           ))}
         </div>
@@ -98,6 +100,7 @@ function routeFromPath(pathname: string): EdgeRoute {
     return { active: "Journal", journalPage: requestedPage && pages.includes(requestedPage) ? requestedPage : "overview" };
   }
   if (section === "companion") return { active: "Companion", journalPage: "overview" };
+  if (section === "backtesting") return { active: "Backtesting", journalPage: "overview" };
   if (section === "plans") return { active: "Plans", journalPage: "overview" };
   if (section === "more") return { active: "More", journalPage: "overview" };
   return { active: "Home", journalPage: "overview" };
@@ -284,7 +287,7 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
     : session.user.email?.split("@")[0] || "Trader";
 
   function selectSection(section: Section) {
-    const paths: Record<Section, string> = { Home: "/", Markets: "/markets", Companion: "/companion", Plans: "/plans", Journal: "/journal", More: "/more" };
+    const paths: Record<Section, string> = { Home: "/", Markets: "/markets", Companion: "/companion", Plans: "/plans", Journal: "/journal", Backtesting: "/backtesting", More: "/more" };
     onNavigateRoute(paths[section]);
   }
 
@@ -301,7 +304,7 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
           {navigation.map((item) => (
             <button key={item.label} className={active === item.label ? "nav-item active" : "nav-item"} onClick={() => selectSection(item.label)} type="button">
               <span className="nav-icon">{item.icon}</span><span>{item.label}</span>
-              {(item.label === "More") && <small>Coming soon</small>}
+              {item.label !== "Home" && item.label !== "Journal" && item.label !== "Backtesting" && <small>Coming soon</small>}
             </button>
           ))}
         </nav>
@@ -369,7 +372,7 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
                     >
                       <span className="edge-drawer-item-icon">{item.icon}</span>
                       <span>{item.label}</span>
-                      {(item.label === "More") && <small>Coming soon</small>}
+                      {item.label !== "Home" && item.label !== "Journal" && item.label !== "Backtesting" && <small>Coming soon</small>}
                     </button>
                   ))}
                 </nav>
@@ -405,7 +408,9 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
           </>
         )}
 
-        {active === "Journal" ? (
+        {active === "Backtesting" ? (
+          <div className="dashboard-content"><BacktestingWorkspace /></div>
+        ) : active === "Journal" ? (
           <div className="dashboard-content"><JournalWorkspace page={journalPage} onNavigate={selectJournalPage} onBack={() => selectJournalPage("overview")} /></div>
         ) : active === "Plans" ? (
           <div className="dashboard-content"><TradingPlans userId={session.user.id} /></div>
