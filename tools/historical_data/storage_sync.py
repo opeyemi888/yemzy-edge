@@ -29,6 +29,28 @@ def _object_url(base_url: str, path: str) -> str:
     return f"{base_url}/storage/v1/object/{BUCKET}/{safe_path}"
 
 
+def _is_missing_object_response(response: requests.Response) -> bool:
+    """Supabase Storage may report a missing object as HTTP 400 with a 404 body."""
+    if response.status_code == 404:
+        return True
+    if response.status_code != 400:
+        return False
+    try:
+        payload = response.json()
+    except ValueError:
+        payload = {}
+    if not isinstance(payload, dict):
+        return False
+    message = " ".join(
+        str(payload.get(key, "")) for key in ("message", "error", "statusCode")
+    ).lower()
+    return (
+        "not found" in message
+        or "no such key" in message
+        or "object does not exist" in message
+    )
+
+
 def remote_month_complete(symbol: str, label: str) -> bool:
     """Skip a month only when its private manifest and candle object are both present."""
     if not os.environ.get("SUPABASE_URL") or not os.environ.get("SUPABASE_SERVICE_ROLE_KEY"):
@@ -42,7 +64,7 @@ def remote_month_complete(symbol: str, label: str) -> bool:
         headers=headers,
         timeout=30,
     )
-    if response.status_code == 404:
+    if _is_missing_object_response(response):
         return False
     response.raise_for_status()
     manifest = response.json()
@@ -58,7 +80,7 @@ def remote_month_complete(symbol: str, label: str) -> bool:
         return False
     data_path = f"{prefix}/{data_file}"
     check = requests.head(_object_url(base_url, data_path), headers=headers, timeout=30)
-    if check.status_code == 404:
+    if _is_missing_object_response(check):
         return False
     check.raise_for_status()
     return True
