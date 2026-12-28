@@ -1041,5 +1041,4 @@ button { cursor: pointer; }
 
 .edge-calendar-legend i.is-mixed { background:#b7791f; }
 
-/* Six-item navigation includes the new Backtesting workspace. */
-@media (max-width: 650px) { .mobile-bottom-nav { grid-template-columns: repeat(6, minmax(0, 1fr)); } .mobile-nav-item { min-width: 0; font-size: 8px; } .mobile-nav-icon { font-size: 18px; } }
+/* Mobile destination count is controlled by the five-item navigation in App.tsx. */
