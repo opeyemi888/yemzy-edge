@@ -32,7 +32,8 @@ jobs:
       - name: Check out current live-site source
         uses: actions/checkout@v4
         with:
-          ref: main
+          # Keep the published root identical to the last successful Pages source.
+          ref: ee120b789345974b6da4237647cffce0a44ce759
           path: root-src
 
       - name: Set up Node.js
