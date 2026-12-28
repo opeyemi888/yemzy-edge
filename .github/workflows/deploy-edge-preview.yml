@@ -1,10 +1,11 @@
-name: Deploy YEMZY EDGE development preview
-run-name: Deploy development preview #${{ github.run_number }}
+name: Deploy YEMZY EDGE development and integration previews
+run-name: Deploy EDGE previews #${{ github.run_number }}
 
 on:
   push:
     branches:
       - edge/auth-foundation
+      - companion-main-integration
   workflow_dispatch:
 
 permissions:
@@ -13,27 +14,33 @@ permissions:
   id-token: write
 
 concurrency:
-  group: yemzy-edge-development-pages
+  group: yemzy-edge-pages-previews
   cancel-in-progress: true
 
 jobs:
   build-and-deploy:
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}dev/
+      url: ${{ steps.deployment.outputs.page_url }}integration/
     runs-on: ubuntu-latest
     steps:
-      - name: Check out approved development source
-        uses: actions/checkout@v4
-        with:
-          ref: edge/auth-foundation
-          path: dev-src
-
       - name: Check out current live-site source
         uses: actions/checkout@v4
         with:
           ref: edge/auth-foundation
           path: root-src
+
+      - name: Check out development source
+        uses: actions/checkout@v4
+        with:
+          ref: development
+          path: dev-src
+
+      - name: Check out integration source
+        uses: actions/checkout@v4
+        with:
+          ref: companion-main-integration
+          path: integration-src
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -52,11 +59,18 @@ jobs:
           npm install
           npm run build -- --base=/yemzy-edge/dev/
 
-      - name: Assemble both site paths
+      - name: Build Companion + Plans integration preview under /integration/
+        working-directory: integration-src
         run: |
-          mkdir -p site/dev
+          npm install
+          npm run build -- --base=/yemzy-edge/integration/
+
+      - name: Assemble root, development and integration previews
+        run: |
+          mkdir -p site/dev site/integration
           cp -a root-src/dist/. site/
           cp -a dev-src/dist/. site/dev/
+          cp -a integration-src/dist/. site/integration/
           touch site/.nojekyll
 
       - name: Add GitHub Pages single-page-app route fallback
@@ -71,8 +85,9 @@ jobs:
                 (function () {
                   var prefix = "/yemzy-edge/";
                   var path = window.location.pathname;
+                  var isIntegration = path.indexOf(prefix + "integration/") === 0;
                   var isDevelopment = path.indexOf(prefix + "dev/") === 0;
-                  var appBase = isDevelopment ? prefix + "dev/" : prefix;
+                  var appBase = isIntegration ? prefix + "integration/" : (isDevelopment ? prefix + "dev/" : prefix);
                   var relative = path.slice(appBase.length);
                   var route = "/" + relative.split("/").filter(Boolean).join("/");
                   var extraQuery = window.location.search ? "&" + window.location.search.slice(1) : "";
@@ -92,6 +107,6 @@ jobs:
         with:
           path: site
 
-      - name: Deploy development preview
+      - name: Deploy previews without replacing the live root app
         id: deployment
         uses: actions/deploy-pages@v4
