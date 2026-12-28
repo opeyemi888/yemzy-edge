@@ -38,7 +38,7 @@ jobs:
     timeout-minutes: 360
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 11
       matrix:
         batch:
           - id: "01"
