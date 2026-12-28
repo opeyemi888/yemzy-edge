@@ -3,20 +3,28 @@ name: Download private HistData history
 on:
   workflow_dispatch:
     inputs:
-      symbols:
-        description: "Test batch — keep this to the approved instrument(s)"
+      batch:
+        description: "Run all 66 instruments or one six-instrument batch"
         required: true
-        default: "EURUSD"
-        type: string
+        default: "all"
+        type: choice
+        options:
+          - all
+          - "01"
+          - "02"
+          - "03"
+          - "04"
+          - "05"
+          - "06"
+          - "07"
+          - "08"
+          - "09"
+          - "10"
+          - "11"
       end_date:
-        description: "Last date to request (YYYY-MM-DD)"
+        description: "Last date to request (YYYY-MM-DD). December remains incomplete until the month closes and HistData publishes the complete archive."
         required: true
-        default: "2026-10-31"
-        type: string
-      start_date_override:
-        description: "Start date for the one-month validation test (YYYY-MM-DD)"
-        required: true
-        default: "2026-10-01"
+        default: "2026-12-31"
         type: string
 
 permissions:
@@ -24,8 +32,42 @@ permissions:
 
 jobs:
   download:
+    name: Batch ${{ matrix.batch.id }} — ${{ matrix.batch.symbols }}
+    if: ${{ inputs.batch == 'all' || inputs.batch == matrix.batch.id }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        batch:
+          - id: "01"
+            symbols: "EURUSD,EURCHF,EURGBP,EURJPY,EURAUD,USDCAD"
+          - id: "02"
+            symbols: "USDCHF,USDJPY,USDMXN,GBPCHF,GBPJPY,GBPUSD"
+          - id: "03"
+            symbols: "AUDJPY,AUDUSD,CHFJPY,NZDJPY,NZDUSD,XAUUSD"
+          - id: "04"
+            symbols: "EURCAD,AUDCAD,CADJPY,EURNZD,GRXEUR,NZDCAD"
+          - id: "05"
+            symbols: "SGDJPY,USDHKD,USDNOK,USDTRY,XAUAUD,AUDCHF"
+          - id: "06"
+            symbols: "AUXAUD,EURHUF,EURPLN,FRXEUR,HKXHKD,NZDCHF"
+          - id: "07"
+            symbols: "SPXUSD,USDHUF,USDPLN,USDZAR,XAUCHF,ZARJPY"
+          - id: "08"
+            symbols: "BCOUSD,ETXEUR,CADCHF,EURDKK,EURNOK,EURTRY"
+          - id: "09"
+            symbols: "GBPCAD,NSXUSD,UKXGBP,USDDKK,USDSGD,XAGUSD"
+          - id: "10"
+            symbols: "XAUGBP,EURCZK,EURSEK,GBPAUD,GBPNZD,JPXJPY"
+          - id: "11"
+            symbols: "UDXUSD,USDCZK,USDSEK,WTIUSD,XAUEUR,AUDNZD"
+    env:
+      SUPABASE_URL: https://xurhxawjyzqfiboouoci.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      HISTDATA_BUCKET: edge-historical-private
+      END_DATE: ${{ inputs.end_date }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,25 +75,53 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install downloader
-        run: python -m pip install --upgrade pip histdata-fetcher
-      - name: Download selected instruments for the approved date window
+      - name: Verify private storage credentials
         run: |
-          args=(
-            --symbols "${{ inputs.symbols }}"
-            --end-date "${{ inputs.end_date }}"
-            --output ./private-histdata-output
+          test -n "$SUPABASE_SERVICE_ROLE_KEY" || {
+            echo "::error::Add SUPABASE_SERVICE_ROLE_KEY in repository Actions secrets before running."
+            exit 1
+          }
+      - name: Install downloader
+        run: python -m pip install --upgrade pip histdata-fetcher requests
+      - name: Download each instrument from its own earliest configured month
+        run: |
+          python tools/historical_data/fetch_histdata.py \
+            --symbols "${{ matrix.batch.symbols }}" \
+            --end-date "$END_DATE" \
+            --output ./private-histdata-output \
             --acknowledge-personal-private-use
-          )
-          if [ -n "${{ inputs.start_date_override }}" ]; then
-            args+=(--start-date "${{ inputs.start_date_override }}")
-          fi
-          python tools/historical_data/fetch_histdata.py "${args[@]}"
-      - name: Upload private-run diagnostics only (no candle or raw ZIP data)
+      - name: Upload coverage-complete candles to private Supabase Storage
+        if: always()
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from tools.historical_data.storage_sync import upload_month
+
+          root = Path("private-histdata-output")
+          if not root.exists():
+              print("No local archive output to upload.")
+              raise SystemExit(0)
+          failures = []
+          for manifest_path in sorted(root.glob("*/*/*_manifest.json")):
+              symbol = manifest_path.parent.parent.name
+              label = manifest_path.parent.name
+              try:
+                  uploaded = upload_month(symbol, label, manifest_path.parent)
+                  if uploaded:
+                      print(f"Uploaded {symbol} {label}: {len(uploaded)} objects")
+              except Exception as exc:
+                  failures.append(f"{symbol} {label}: {exc}")
+          if failures:
+              print("\n".join(failures))
+              raise SystemExit(1)
+          PY
+      - name: Upload diagnostics only (never candle files or raw ZIP data)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: yemzy-edge-historical-data-diagnostics
+          name: yemzy-edge-historical-data-batch-${{ matrix.batch.id }}-diagnostics
           path: |
             private-histdata-output/download_report.json
             private-histdata-output/*/*/*_manifest.json
