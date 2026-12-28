@@ -1,0 +1,32 @@
+name: YEMZY EDGE Companion integration checks
+
+on:
+  push:
+    branches:
+      - companion-main-integration
+  pull_request:
+    branches:
+      - companion-main-integration
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yemzy-edge-companion-integration
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out integration branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Build frontend
+        run: npm run build
