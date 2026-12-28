@@ -5,10 +5,13 @@ import EdgeBrand from "./components/EdgeBrand";
 import AddTradeJournal from "./components/AddTradeJournal";
 import TradeHistory from "./components/TradeHistory";
 import TradingCalendar from "./components/TradingCalendar";
+import TradingPlans from "./components/TradingPlans";
+import Companion from "./components/Companion";
+import "./companion-plans.css";
 import BacktestingWorkspace from "./components/BacktestingWorkspace";
 
 type AuthMode = "login" | "signup" | "recovery";
-type Section = "Home" | "Markets" | "Plans" | "Journal" | "Backtesting" | "More";
+type Section = "Home" | "Markets" | "Companion" | "Plans" | "Journal" | "Backtesting" | "More";
 
 const inspirations = [
   { title: "Every day is a new beginning.", meaning: "A new sunrise brings another opportunity to learn, improve and grow.", image: "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1200&q=85", alt: "Golden sunrise over a peaceful landscape" },
@@ -38,6 +41,7 @@ function greetingForNow() {
 const navigation: { label: Section; icon: string }[] = [
   { label: "Home", icon: "⌂" },
   { label: "Markets", icon: "⌁" },
+  { label: "Companion", icon: "✦" },
   { label: "Plans", icon: "▤" },
   { label: "Journal", icon: "▧" },
   { label: "Backtesting", icon: "◷" },
@@ -86,6 +90,7 @@ function routeFromPath(pathname: string): EdgeRoute {
   }
   if (section === "markets") return { active: "Markets", journalPage: "overview" };
   if (section === "backtesting") return { active: "Backtesting", journalPage: "overview" };
+  if (section === "companion") return { active: "Companion", journalPage: "overview" };
   if (section === "plans") return { active: "Plans", journalPage: "overview" };
   if (section === "more") return { active: "More", journalPage: "overview" };
   return { active: "Home", journalPage: "overview" };
@@ -270,7 +275,7 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
     : session.user.email?.split("@")[0] || "Trader";
 
   function selectSection(section: Section) {
-    const paths: Record<Section, string> = { Home: "/", Markets: "/markets", Plans: "/plans", Journal: "/journal", Backtesting: "/backtesting", More: "/more" };
+    const paths: Record<Section, string> = { Home: "/", Markets: "/markets", Companion: "/companion", Plans: "/plans", Journal: "/journal", Backtesting: "/backtesting", More: "/more" };
     onNavigateRoute(paths[section]);
   }
 
@@ -287,7 +292,7 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
           {navigation.map((item) => (
             <button key={item.label} className={active === item.label ? "nav-item active" : "nav-item"} onClick={() => selectSection(item.label)} type="button">
               <span className="nav-icon">{item.icon}</span><span>{item.label}</span>
-              {item.label !== "Home" && item.label !== "Journal" && item.label !== "Backtesting" && <small>Coming soon</small>}
+              {item.label !== "Home" && item.label !== "Journal" && item.label !== "Backtesting" && item.label !== "Companion" && item.label !== "Plans" && <small>Coming soon</small>}
             </button>
           ))}
         </nav>
@@ -395,6 +400,10 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
           <div className="dashboard-content"><BacktestingWorkspace /></div>
         ) : active === "Journal" ? (
           <div className="dashboard-content"><JournalWorkspace page={journalPage} onNavigate={selectJournalPage} onBack={() => selectJournalPage("overview")} /></div>
+        ) : active === "Plans" ? (
+          <div className="dashboard-content"><TradingPlans userId={session.user.id} /></div>
+        ) : active === "Companion" ? (
+          <div className="dashboard-content"><Companion userId={session.user.id} /></div>
         ) : active === "Home" ? (
           <div className="dashboard-content">
             <div className="home-heading">
@@ -443,7 +452,12 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
               <button className="workspace-card plan-card" type="button" onClick={() => selectSection("Plans")}>
                 <span className="workspace-icon">▤</span><span className="card-arrow">↗</span>
                 <strong>Trading plans</strong><span className="workspace-description">Create a clear plan before your next trade.</span>
-                <span className="workspace-state">Coming soon</span>
+                <span className="workspace-state">Open trading plans</span>
+              </button>
+              <button className="workspace-card companion-home-card" type="button" onClick={() => selectSection("Companion")}>
+                <span className="workspace-icon">✦</span><span className="card-arrow">↗</span>
+                <strong>Trading Companion</strong><span className="workspace-description">Build your own interactive checklist and activate it while analysing.</span>
+                <span className="workspace-state">Open Companion Studio</span>
               </button>
               <button className="workspace-card market-card" type="button" onClick={() => selectSection("Markets")}>
                 <span className="workspace-icon">⌁</span><span className="card-arrow">↗</span>
