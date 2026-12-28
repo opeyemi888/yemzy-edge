@@ -32,7 +32,7 @@ jobs:
       - name: Check out current live-site source
         uses: actions/checkout@v4
         with:
-          ref: edge/auth-foundation
+          ref: main
           path: root-src
 
       - name: Set up Node.js
