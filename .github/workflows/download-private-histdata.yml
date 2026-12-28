@@ -54,6 +54,6 @@ jobs:
           name: yemzy-edge-historical-data-diagnostics
           path: |
             private-histdata-output/download_report.json
-            private-histdata-output/**/**/*_manifest.json
+            private-histdata-output/*/*/*_manifest.json
           if-no-files-found: warn
           retention-days: 14
