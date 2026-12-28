@@ -48,6 +48,14 @@ const navigation: { label: Section; icon: string }[] = [
   { label: "More", icon: "•••" },
 ];
 
+const mobileNavigation: { label: Section; icon: string }[] = [
+  { label: "Home", icon: "⌂" },
+  { label: "Markets", icon: "⌁" },
+  { label: "Plans", icon: "▤" },
+  { label: "Journal", icon: "▧" },
+  { label: "More", icon: "•••" },
+];
+
 function ComingSoon({ section, onHome }: { section: Section; onHome: () => void }) {
   const title = section === "More" ? "More tools are on the way." : `${section} is coming soon.`;
   return (
@@ -360,7 +368,7 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
                     >
                       <span className="edge-drawer-item-icon">{item.icon}</span>
                       <span>{item.label}</span>
-                      {item.label !== "Home" && item.label !== "Journal" && <small>Coming soon</small>}
+                      {item.label === "Markets" && <small>Coming soon</small>}
                     </button>
                   ))}
                 </nav>
@@ -483,8 +491,8 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
       </div>
 
       <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
-        {navigation.map((item) => (
-          <button key={item.label} type="button" className={active === item.label ? "mobile-nav-item active" : "mobile-nav-item"} onClick={() => selectSection(item.label)}>
+        {mobileNavigation.map((item) => (
+          <button key={item.label} type="button" className={(active === item.label || (item.label === "More" && (active === "Companion" || active === "Backtesting"))) ? "mobile-nav-item active" : "mobile-nav-item"} onClick={() => selectSection(item.label)}>
             <span className="mobile-nav-icon">{item.icon}</span><span>{item.label}</span>
           </button>
         ))}
