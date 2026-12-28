@@ -47,11 +47,13 @@ jobs:
             args+=(--start-date "${{ inputs.start_date_override }}")
           fi
           python tools/historical_data/fetch_histdata.py "${args[@]}"
-      - name: Upload downloaded candles and coverage report
+      - name: Upload private-run diagnostics only (no candle or raw ZIP data)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: yemzy-edge-private-historical-data
-          path: private-histdata-output/
+          name: yemzy-edge-historical-data-diagnostics
+          path: |
+            private-histdata-output/download_report.json
+            private-histdata-output/**/**/*_manifest.json
           if-no-files-found: warn
           retention-days: 14
