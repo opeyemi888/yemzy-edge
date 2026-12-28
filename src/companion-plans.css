@@ -555,11 +555,47 @@
 }
 
 
-/* EDGE mobile navigation: seven workspace destinations. */
-@media (max-width: 650px) {
-  .mobile-bottom-nav { grid-template-columns: repeat(7, minmax(0, 1fr)); }
-  .mobile-nav-item { min-width: 0; padding-left: 2px; padding-right: 2px; font-size: 7px; }
-  .mobile-nav-icon { font-size: 16px; }
+/* Trading plan cards: clear status and readable actions. */
+.trading-plan-card-bottom {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:10px 14px;
+  padding-top:13px;
+  border-top:1px solid #edf1f4;
+}
+.trading-plan-card-bottom .plan-confirmed,
+.trading-plan-card-bottom .plan-unconfirmed {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  font-size:12px;
+  line-height:1.5;
+  font-weight:700;
+  letter-spacing:0;
+}
+.trading-plan-card-bottom .plan-confirmed { color:#08734f; }
+.trading-plan-card-bottom .plan-unconfirmed { color:#93600e; }
+.trading-plan-card-bottom button {
+  min-height:36px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:0 12px;
+  border:1px solid #dce5eb;
+  border-radius:9px;
+  background:#f8fafb;
+  color:#29435f;
+  font:700 12px/1.3 Manrope,sans-serif;
+  cursor:pointer;
+}
+.trading-plan-card-bottom button:hover { border-color:#b9cbd8; background:#f0f5f8; }
+@media (max-width:640px) {
+  .trading-plan-card-bottom { align-items:flex-start; }
+  .trading-plan-card-bottom .plan-confirmed,
+  .trading-plan-card-bottom .plan-unconfirmed { font-size:11px; }
+  .trading-plan-card-bottom button { min-height:35px; }
 }
 
-/* Feature stylesheet commit trigger */
+/* Five clear destinations on the mobile bottom bar. */
