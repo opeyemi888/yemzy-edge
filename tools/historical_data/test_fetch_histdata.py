@@ -1,11 +1,12 @@
 import json
 import tempfile
 import unittest
+import zipfile
 from datetime import date, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
-from fetch_histdata import assess_month_coverage, completed_month, month_ranges, write_ticks_csv
+from fetch_histdata import assess_month_coverage, completed_month, inspect_provider_archive, month_ranges, write_ticks_csv
 
 
 class HistDataFetchAdapterTests(unittest.TestCase):
@@ -50,6 +51,23 @@ class HistDataFetchAdapterTests(unittest.TestCase):
         coverage = assess_month_coverage(stamps, date(2026, 11, 1), date(2026, 11, 30))
         self.assertEqual(coverage["status"], "complete")
         self.assertEqual(coverage["coveredWeekdays"], coverage["expectedWeekdays"])
+
+    def test_raw_provider_archive_inspection_reports_actual_csv_bounds(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive_path = Path(tmp) / "provider.zip"
+            with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr(
+                    "DAT_ASCII_EURUSD_T_202611.csv",
+                    "20261102 000000000,1.1,1.2,0\\n"
+                    "20261113 235959000,1.1,1.2,0\\n",
+                )
+                archive.writestr("readme.txt", "HistData test archive")
+            details = inspect_provider_archive(archive_path)
+            self.assertTrue(details["validZip"])
+            self.assertEqual(details["csvRows"], 2)
+            self.assertEqual(details["firstRawTimestamp"], "20261102 000000000")
+            self.assertEqual(details["lastRawTimestamp"], "20261113 235959000")
+            self.assertEqual(len(details["sha256"]), 64)
 
     def test_completed_month_requires_matching_manifest_and_data_file(self):
         with tempfile.TemporaryDirectory() as tmp:
