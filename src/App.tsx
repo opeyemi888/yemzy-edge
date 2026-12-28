@@ -5,11 +5,13 @@ import EdgeBrand from "./components/EdgeBrand";
 import AddTradeJournal from "./components/AddTradeJournal";
 import TradeHistory from "./components/TradeHistory";
 import TradingCalendar from "./components/TradingCalendar";
-import BacktestingWorkspace from "./components/BacktestingWorkspace";
+import MarketWorkspace from "./components/MarketWorkspace";
+import TradingPlans from "./components/TradingPlans";
 import Companion from "./components/Companion";
+import AndroidReleaseNotice from "./components/AndroidReleaseNotice";
 
 type AuthMode = "login" | "signup" | "recovery";
-type Section = "Home" | "Markets" | "Companion" | "Plans" | "Journal" | "Backtesting" | "More";
+type Section = "Home" | "Markets" | "Companion" | "Plans" | "Journal" | "More";
 
 const inspirations = [
   { title: "Every day is a new beginning.", meaning: "A new sunrise brings another opportunity to learn, improve and grow.", image: "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1200&q=85", alt: "Golden sunrise over a peaceful landscape" },
@@ -42,7 +44,6 @@ const navigation: { label: Section; icon: string }[] = [
   { label: "Companion", icon: "✦" },
   { label: "Plans", icon: "▤" },
   { label: "Journal", icon: "▧" },
-  { label: "Backtesting", icon: "◷" },
   { label: "More", icon: "•••" },
 ];
 
@@ -56,7 +57,7 @@ function ComingSoon({ section, onHome }: { section: Section; onHome: () => void 
       <p>We're building this part of your trading workspace carefully. It will appear here when it's ready.</p>
       {section === "More" && (
         <div className="coming-list">
-          {["Account profile", "Settings", "Notifications", "Security & privacy", "Help & support", "About YEMZY EDGE", "Discipline", "Performance analytics", "Trading psychology"].map((item) => (
+          {["Account profile", "Settings", "Notifications", "Security & privacy", "Help & support", "About YEMZY EDGE", "Backtesting", "Discipline", "Performance analytics", "Trading psychology"].map((item) => (
             <div className="coming-list-item" key={item}><span>{item}</span><span>Coming soon</span></div>
           ))}
         </div>
@@ -69,7 +70,8 @@ function ComingSoon({ section, onHome }: { section: Section; onHome: () => void 
 
 type JournalPageKey = "overview" | "add" | "calendar" | "history" | "reviews" | "integrations";
 
-type EdgeRoute = { active: Section; journalPage: JournalPageKey };
+type MarketPageKey = "overview" | "watchlist" | "instruments" | "charts" | "analysis" | "events" | "instrument";
+type EdgeRoute = { active: Section; journalPage: JournalPageKey; marketPage?: MarketPageKey; marketSymbol?: string | null };
 
 function routeFromPath(pathname: string): EdgeRoute {
   const basePath = import.meta.env.BASE_URL.endsWith("/")
@@ -81,14 +83,21 @@ function routeFromPath(pathname: string): EdgeRoute {
   const segments = relativePath.split("/").filter(Boolean);
   const section = segments[0]?.toLowerCase();
 
+  if (section === "markets") {
+    const requestedPage = segments[1] as MarketPageKey | undefined;
+    const pages: MarketPageKey[] = ["watchlist", "instruments", "charts", "analysis", "events"];
+    if (requestedPage === "instrument") {
+      const symbol = segments[2]?.toUpperCase() || null;
+      return { active: "Markets", journalPage: "overview", marketPage: "instrument", marketSymbol: symbol };
+    }
+    return { active: "Markets", journalPage: "overview", marketPage: requestedPage && pages.includes(requestedPage) ? requestedPage : "overview", marketSymbol: null };
+  }
   if (section === "journal") {
     const requestedPage = segments[1] as JournalPageKey | undefined;
     const pages: JournalPageKey[] = ["add", "calendar", "history", "reviews", "integrations"];
     return { active: "Journal", journalPage: requestedPage && pages.includes(requestedPage) ? requestedPage : "overview" };
   }
-  if (section === "markets") return { active: "Markets", journalPage: "overview" };
   if (section === "companion") return { active: "Companion", journalPage: "overview" };
-  if (section === "backtesting") return { active: "Backtesting", journalPage: "overview" };
   if (section === "plans") return { active: "Plans", journalPage: "overview" };
   if (section === "more") return { active: "More", journalPage: "overview" };
   return { active: "Home", journalPage: "overview" };
@@ -243,6 +252,8 @@ function PerformanceChart() {
 
 function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Session; onLogout: () => void; route: EdgeRoute; onNavigateRoute: (path: string) => void }) {
   const { active, journalPage } = route;
+  const marketPage = route.marketPage || "overview";
+  const marketSymbol = route.marketSymbol || null;
   const [menuOpen, setMenuOpen] = useState(false);
   const [inspirationIndex, setInspirationIndex] = useState(0);
   const inspirationInitialized = useRef(false);
@@ -273,7 +284,7 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
     : session.user.email?.split("@")[0] || "Trader";
 
   function selectSection(section: Section) {
-    const paths: Record<Section, string> = { Home: "/", Markets: "/markets", Companion: "/companion", Plans: "/plans", Journal: "/journal", Backtesting: "/backtesting", More: "/more" };
+    const paths: Record<Section, string> = { Home: "/", Markets: "/markets", Companion: "/companion", Plans: "/plans", Journal: "/journal", More: "/more" };
     onNavigateRoute(paths[section]);
   }
 
@@ -290,7 +301,7 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
           {navigation.map((item) => (
             <button key={item.label} className={active === item.label ? "nav-item active" : "nav-item"} onClick={() => selectSection(item.label)} type="button">
               <span className="nav-icon">{item.icon}</span><span>{item.label}</span>
-              {item.label !== "Home" && item.label !== "Journal" && item.label !== "Backtesting" && item.label !== "Companion" && <small>Coming soon</small>}
+              {(item.label === "More") && <small>Coming soon</small>}
             </button>
           ))}
         </nav>
@@ -358,7 +369,7 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
                     >
                       <span className="edge-drawer-item-icon">{item.icon}</span>
                       <span>{item.label}</span>
-                      {item.label !== "Home" && item.label !== "Journal" && <small>Coming soon</small>}
+                      {(item.label === "More") && <small>Coming soon</small>}
                     </button>
                   ))}
                 </nav>
@@ -394,12 +405,14 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
           </>
         )}
 
-        {active === "Companion" ? (
-          <div className="dashboard-content"><Companion userId={session.user.id} /></div>
-        ) : active === "Backtesting" ? (
-          <div className="dashboard-content"><BacktestingWorkspace /></div>
-        ) : active === "Journal" ? (
+        {active === "Journal" ? (
           <div className="dashboard-content"><JournalWorkspace page={journalPage} onNavigate={selectJournalPage} onBack={() => selectJournalPage("overview")} /></div>
+        ) : active === "Plans" ? (
+          <div className="dashboard-content"><TradingPlans userId={session.user.id} /></div>
+        ) : active === "Companion" ? (
+          <div className="dashboard-content"><Companion userId={session.user.id} /></div>
+        ) : active === "Markets" ? (
+          <div className="dashboard-content"><MarketWorkspace page={marketPage} symbol={marketSymbol} userId={session.user.id} onNavigate={onNavigateRoute} /></div>
         ) : active === "Home" ? (
           <div className="dashboard-content">
             <div className="home-heading">
@@ -448,7 +461,12 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
               <button className="workspace-card plan-card" type="button" onClick={() => selectSection("Plans")}>
                 <span className="workspace-icon">▤</span><span className="card-arrow">↗</span>
                 <strong>Trading plans</strong><span className="workspace-description">Create a clear plan before your next trade.</span>
-                <span className="workspace-state">Coming soon</span>
+                <span className="workspace-state">Open trading plans</span>
+              </button>
+              <button className="workspace-card companion-home-card" type="button" onClick={() => selectSection("Companion")}>
+                <span className="workspace-icon">✦</span><span className="card-arrow">↗</span>
+                <strong>Trading Companion</strong><span className="workspace-description">Build your own interactive checklist and activate it before analysis.</span>
+                <span className="workspace-state">Open Companion Studio</span>
               </button>
               <button className="workspace-card market-card" type="button" onClick={() => selectSection("Markets")}>
                 <span className="workspace-icon">⌁</span><span className="card-arrow">↗</span>
@@ -466,7 +484,7 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
               <div className="activity-heading"><div><span className="section-kicker">YOUR PROGRESS</span><h2>Recent activity</h2></div><span className="quiet-pill">No activity yet</span></div>
               <div className="empty-activity"><span className="empty-symbol">⌁</span><div><strong>Your trading story starts here.</strong><p>When you begin using EDGE tools, your recent activity will appear here. No sample trades or made-up performance figures.</p></div></div>
             </section>
-            <footer className="dashboard-footer"><span>© {new Date().getFullYear()} YEMZY TECHNOLOGY</span><span>Built for deliberate traders.</span></footer>
+            <footer className="dashboard-footer"><span>© {new Date().getFullYear()} YEMZY TECHNOLOGY</span><a className="android-download-link" href={`${import.meta.env.BASE_URL}download/`}>Download Android app</a><span>Built for deliberate traders.</span></footer>
           </div>
         ) : (
           <div className="dashboard-content"><ComingSoon section={active} onHome={() => selectSection("Home")} /></div>
@@ -496,6 +514,20 @@ export default function App() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [currentPath, setCurrentPath] = useState(getInitialPath);
+  const [showAndroidPrompt, setShowAndroidPrompt] = useState(() => {
+    try {
+      const isAndroidChrome = /Android/i.test(navigator.userAgent) && /Chrome/i.test(navigator.userAgent) && !navigator.userAgent.includes("; wv");
+      return isAndroidChrome && !window.localStorage.getItem("yemzy-edge-android-prompt-seen");
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    if (showAndroidPrompt) {
+      try { window.localStorage.setItem("yemzy-edge-android-prompt-seen", "1"); } catch {}
+    }
+  }, [showAndroidPrompt]);
 
   useEffect(() => {
     const handlePopState = () => setCurrentPath(window.location.pathname);
@@ -592,10 +624,23 @@ export default function App() {
   if (authLoading) {
     return <main className="auth-loading"><EdgeBrand /><span>Preparing your secure workspace…</span></main>;
   }
-  if (session) return <Dashboard session={session} onLogout={handleLogout} route={routeFromPath(currentPath)} onNavigateRoute={navigateToRoute} />;
+  if (session) return (
+    <>
+      <Dashboard session={session} onLogout={handleLogout} route={routeFromPath(currentPath)} onNavigateRoute={navigateToRoute} />
+      <AndroidReleaseNotice />
+      {showAndroidPrompt && <aside className="android-first-visit-prompt" role="dialog" aria-label="Download YEMZY EDGE for Android">
+        <button className="android-prompt-close" type="button" aria-label="Dismiss download invitation" onClick={() => setShowAndroidPrompt(false)}>×</button>
+        <span className="android-prompt-kicker">YEMZY EDGE FOR ANDROID</span>
+        <strong>Take your trading workspace with you.</strong>
+        <span>Download the Android app and use the floating Companion while you trade.</span>
+        <a href={`${import.meta.env.BASE_URL}download/`}>Download for Android <span aria-hidden="true">↗</span></a>
+      </aside>}
+    </>
+  );
 
   return (
     <main className="page-shell">
+      <AndroidReleaseNotice />
       <section className="brand-panel">
         <div className="brand-panel-top">
           <EdgeBrand />
@@ -614,6 +659,13 @@ export default function App() {
       </section>
       <section className="auth-panel">
         <header className="mobile-brand"><EdgeBrand /></header>
+        {showAndroidPrompt && <aside className="android-first-visit-prompt" role="dialog" aria-label="Download YEMZY EDGE for Android">
+          <button className="android-prompt-close" type="button" aria-label="Dismiss download invitation" onClick={() => setShowAndroidPrompt(false)}>×</button>
+          <span className="android-prompt-kicker">YEMZY EDGE FOR ANDROID</span>
+          <strong>Take your trading workspace with you.</strong>
+          <span>Download the Android app and use the floating Companion while you trade.</span>
+          <a href={`${import.meta.env.BASE_URL}download/`}>Download for Android <span aria-hidden="true">↗</span></a>
+        </aside>}
         <div className="auth-content">
           <div className="auth-heading">
             <span className="auth-kicker">{isSignup ? "START WITH A PLAN" : isRecovery ? "ACCOUNT RECOVERY" : "WELCOME BACK"}</span>
@@ -637,7 +689,7 @@ export default function App() {
           <div className="secure-note"><span className="secure-icon" aria-hidden="true">◇</span><span>Your trading journey. Your data. Your control.</span></div>
           <p className="demo-note">Connected to YEMZY EDGE secure authentication.</p>
         </div>
-        <footer className="auth-footer"><span>Built for deliberate traders.</span><span>YEMZY EDGE <i>•</i> V 0.1</span></footer>
+        <footer className="auth-footer"><span>Built for deliberate traders.</span><a className="android-download-link" href={`${import.meta.env.BASE_URL}download/`}>Download Android app</a><span>YEMZY EDGE <i>•</i> V 0.1</span></footer>
       </section>
     </main>
   );
