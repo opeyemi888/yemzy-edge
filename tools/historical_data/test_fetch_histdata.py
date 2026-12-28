@@ -5,7 +5,7 @@ from datetime import date, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
-from fetch_histdata import completed_month, month_ranges, write_ticks_csv
+from fetch_histdata import assess_month_coverage, completed_month, month_ranges, write_ticks_csv
 
 
 class HistDataFetchAdapterTests(unittest.TestCase):
@@ -28,6 +28,29 @@ class HistDataFetchAdapterTests(unittest.TestCase):
             self.assertEqual(write_ticks_csv(rows, path), 1)
             self.assertEqual(path.read_text(), "20000530 000000123,1.1,1.1005,0\n")
 
+    def test_partial_month_is_rejected_when_end_of_month_is_missing(self):
+        stamps = [
+            datetime(2026, 11, 2, 0, 0),
+            datetime(2026, 11, 6, 23, 0),
+            datetime(2026, 11, 9, 0, 0),
+            datetime(2026, 11, 13, 23, 0),
+        ]
+        coverage = assess_month_coverage(stamps, date(2026, 11, 1), date(2026, 11, 30))
+        self.assertEqual(coverage["status"], "incomplete")
+        self.assertIn("missing_month_end_coverage", coverage["reason"])
+        self.assertEqual(coverage["lastObservedDate"], "2026-11-13")
+
+    def test_full_weekday_coverage_passes_with_weekend_boundaries(self):
+        stamps = []
+        cursor = date(2026, 11, 2)
+        while cursor <= date(2026, 11, 30):
+            if cursor.weekday() < 5:
+                stamps.append(datetime.combine(cursor, datetime.min.time()))
+            cursor = date.fromordinal(cursor.toordinal() + 1)
+        coverage = assess_month_coverage(stamps, date(2026, 11, 1), date(2026, 11, 30))
+        self.assertEqual(coverage["status"], "complete")
+        self.assertEqual(coverage["coveredWeekdays"], coverage["expectedWeekdays"])
+
     def test_completed_month_requires_matching_manifest_and_data_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -42,6 +65,7 @@ class HistDataFetchAdapterTests(unittest.TestCase):
                 "dataFile": data.name,
                 "inputRows": 42,
                 "candleCount": 12,
+                "coverage": {"status": "complete"},
             }
             (folder / "EURUSD_manifest.json").write_text(json.dumps(manifest))
             self.assertEqual(completed_month(root, "EURUSD", "2000-05")["status"], "already_complete")
