@@ -58,8 +58,8 @@ class HistDataFetchAdapterTests(unittest.TestCase):
             with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
                 archive.writestr(
                     "DAT_ASCII_EURUSD_T_202611.csv",
-                    "20261102 000000000,1.1,1.2,0\\n"
-                    "20261113 235959000,1.1,1.2,0\\n",
+                    "20261102 000000000,1.1,1.2,0\n"
+                    "20261113 235959000,1.1,1.2,0\n",
                 )
                 archive.writestr("readme.txt", "HistData test archive")
             details = inspect_provider_archive(archive_path)
