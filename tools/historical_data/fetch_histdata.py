@@ -85,6 +85,7 @@ def completed_month(output: Path, symbol: str, label: str) -> dict | None:
             manifest.get("symbol") == symbol
             and manifest.get("providerPeriod") == label
             and manifest.get("sourceLicenseStatus") == "PERSONAL_PRIVATE_ONLY_NOT_FOR_EDGE_DISTRIBUTION"
+            and manifest.get("coverage", {}).get("status") == "complete"
             and data_path.is_file()
             and data_path.stat().st_size > 0
         ):
@@ -98,6 +99,62 @@ def completed_month(output: Path, symbol: str, label: str) -> dict | None:
     except (OSError, ValueError, TypeError):
         return None
     return None
+
+
+def assess_month_coverage(timestamps: Iterable, start: date, end: date) -> dict:
+    """Check calendar coverage without expecting candles during weekends/closures.
+
+    HistData FX archives are tick-based. We therefore assess which weekdays
+    contain ticks, rather than demanding one candle for every clock minute.
+    A boundary allowance of one weekday accommodates a single market holiday.
+    """
+    observed_dates = set()
+    for stamp in timestamps:
+        if hasattr(stamp, "to_pydatetime"):
+            stamp = stamp.to_pydatetime()
+        if not isinstance(stamp, datetime):
+            raise ValueError("provider returned a non-datetime tick timestamp")
+        observed_dates.add(stamp.date())
+
+    weekdays = []
+    cursor = start
+    while cursor <= end:
+        if cursor.weekday() < 5:
+            weekdays.append(cursor)
+        cursor += __import__("datetime").timedelta(days=1)
+
+    covered = [day for day in weekdays if day in observed_dates]
+    first_observed = min(observed_dates) if observed_dates else None
+    last_observed = max(observed_dates) if observed_dates else None
+    if not weekdays or not covered:
+        return {
+            "status": "incomplete", "reason": "no_ticks_on_expected_weekdays",
+            "firstObservedDate": first_observed.isoformat() if first_observed else None,
+            "lastObservedDate": last_observed.isoformat() if last_observed else None,
+            "expectedWeekdays": len(weekdays), "coveredWeekdays": len(covered),
+            "weekdayCoverageRatio": 0.0,
+        }
+
+    first_index = weekdays.index(covered[0])
+    last_index = len(weekdays) - 1 - weekdays.index(covered[-1])
+    ratio = len(covered) / len(weekdays)
+    complete = ratio >= 0.80 and first_index <= 1 and last_index <= 1
+    reasons = []
+    if ratio < 0.80:
+        reasons.append("weekday_coverage_below_80_percent")
+    if first_index > 1:
+        reasons.append("missing_month_start_coverage")
+    if last_index > 1:
+        reasons.append("missing_month_end_coverage")
+    return {
+        "status": "complete" if complete else "incomplete",
+        "reason": None if complete else ",".join(reasons),
+        "firstObservedDate": first_observed.isoformat() if first_observed else None,
+        "lastObservedDate": last_observed.isoformat() if last_observed else None,
+        "expectedWeekdays": len(weekdays), "coveredWeekdays": len(covered),
+        "weekdayCoverageRatio": round(ratio, 4),
+        "missingWeekdays": [day.isoformat() for day in weekdays if day not in observed_dates],
+    }
 
 
 def fetch_range(symbol: str, start: date, end: date, output: Path, resume: bool = True) -> list[dict]:
@@ -117,24 +174,50 @@ def fetch_range(symbol: str, start: date, end: date, output: Path, resume: bool 
                 continue
 
         print(f"Fetching {symbol} {label} (one request worker)...", flush=True)
-        try:
-            result = fetch_data(
-                pair=symbol,
-                start_date=month_start.isoformat(),
-                end_date=month_end.isoformat(),
-                timeframe="tick",
-                output_format=None,
-                max_workers=1,
-            )
-        except Exception as exc:
-            summaries.append({"month": label, "status": "failed", "error": str(exc)})
-            print(f"Failed {symbol} {label}: {exc}", file=sys.stderr, flush=True)
-            continue
+        result = None
+        coverage = None
+        fetch_errors = []
+        # A valid but truncated provider archive can still be non-empty. Retry
+        # the monthly request twice before preserving it as explicitly partial.
+        for attempt in range(1, 4):
+            try:
+                result = fetch_data(
+                    pair=symbol,
+                    start_date=month_start.isoformat(),
+                    end_date=month_end.isoformat(),
+                    timeframe="tick",
+                    output_format=None,
+                    max_workers=1,
+                )
+                if not result.ok:
+                    fetch_errors.extend(str(item) for item in result.failed_periods)
+                    break
+                coverage = assess_month_coverage(
+                    result.data["datetime"].tolist(), month_start, month_end
+                )
+                if coverage["status"] == "complete":
+                    break
+                print(
+                    f"Partial coverage for {symbol} {label} on attempt {attempt}/3: "
+                    f"{coverage['firstObservedDate']} to {coverage['lastObservedDate']}; "
+                    f"{coverage['coveredWeekdays']}/{coverage['expectedWeekdays']} weekdays",
+                    file=sys.stderr, flush=True,
+                )
+                if attempt < 3:
+                    import time
+                    time.sleep(5 * attempt)
+            except Exception as exc:
+                fetch_errors.append(str(exc))
+                if attempt == 3:
+                    result = None
+                    break
+                import time
+                time.sleep(5 * attempt)
 
-        if not result.ok:
+        if result is None or not result.ok:
             summaries.append({
                 "month": label, "status": "unavailable",
-                "failedPeriods": [str(item) for item in result.failed_periods],
+                "failedPeriods": fetch_errors,
             })
             continue
 
@@ -153,15 +236,19 @@ def fetch_range(symbol: str, start: date, end: date, output: Path, resume: bool 
             manifest["provider"] = "HistData.com"
             manifest["providerPeriod"] = label
             manifest["providerFetchMethod"] = "histdata-fetcher community client; sequential monthly request"
+            manifest["coverage"] = coverage or {"status": "incomplete", "reason": "coverage_not_assessed"}
+            status = "ingested" if manifest["coverage"]["status"] == "complete" else "partial"
             (month_output / f"{symbol}_manifest.json").write_text(
                 json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
             )
             summaries.append({
-                "month": label, "status": "ingested",
+                "month": label, "status": status,
+                "coverage": manifest["coverage"],
                 "tickCount": count, "candleCount": manifest["candleCount"],
                 "output": str(month_output / manifest["dataFile"]),
                 "manifest": str(month_output / f"{symbol}_manifest.json"),
                 "missingMinuteCount": manifest["gaps"]["missingMinuteCount"],
+                "retryErrors": fetch_errors,
             })
     return summaries
 
@@ -198,7 +285,7 @@ def main() -> int:
         symbol_start = args.start_date or date.fromisoformat(FIRST_AVAILABLE_MONTH[symbol] + "-01")
         summaries = fetch_range(symbol, symbol_start, args.end_date, args.output, resume=not args.no_resume)
         all_results[symbol] = summaries
-        if any(item["status"] in ("failed", "unavailable") for item in summaries):
+        if any(item["status"] in ("failed", "unavailable", "partial") for item in summaries):
             failed = True
     report = {"provider": "HistData.com", "mode": "personal-private-only", "startDateMode": "per-instrument earliest-month list" if not args.start_date else "manual override", "endDate": args.end_date.isoformat(), "symbols": all_results}
     args.output.mkdir(parents=True, exist_ok=True)
