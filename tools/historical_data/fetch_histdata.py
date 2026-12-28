@@ -12,6 +12,7 @@ import csv
 import hashlib
 import io
 import json
+import os
 import sys
 import tempfile
 import zipfile
@@ -21,6 +22,7 @@ from pathlib import Path
 from typing import Iterable
 
 from ingest_histdata import ingest
+from storage_sync import remote_month_complete, upload_month
 
 # Earliest months listed per instrument in the HistData community downloader
 # configuration (last checked: 2026-06). These are starting targets, not a
@@ -263,6 +265,10 @@ def fetch_range(symbol: str, start: date, end: date, output: Path, resume: bool 
                 print(f"Skipping completed {symbol} {label}", flush=True)
                 summaries.append(prior)
                 continue
+            if remote_month_complete(symbol, label):
+                print(f"Skipping remotely stored complete month {symbol} {label}", flush=True)
+                summaries.append({"month": label, "status": "already_complete_remote"})
+                continue
 
         print(f"Fetching {symbol} {label} (one request worker)...", flush=True)
         result = None
@@ -337,6 +343,9 @@ def fetch_range(symbol: str, start: date, end: date, output: Path, resume: bool 
             (month_output / f"{symbol}_manifest.json").write_text(
                 json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
             )
+            if status == "ingested" and os.environ.get("SUPABASE_SERVICE_ROLE_KEY"):
+                stored = upload_month(symbol, label, month_output)
+                print(f"Uploaded {len(stored)} private Storage objects for {symbol} {label}", flush=True)
             summaries.append({
                 "month": label, "status": status,
                 "coverage": manifest["coverage"],
