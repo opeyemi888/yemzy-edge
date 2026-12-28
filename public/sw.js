@@ -1,10 +1,11 @@
-const CACHE_NAME = "yemzy-edge-shell-v5";
+const CACHE_NAME = "yemzy-edge-shell-v6";
 const APP_SHELL = ["./", "./index.html", "./edge-icon.svg", "./manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then((cache) => cache.addAll(APP_SHELL))
+      // Activate the new web release without requiring an app reinstall.
       .then(() => self.skipWaiting())
   );
 });
@@ -25,6 +26,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
 
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  // Never cache Supabase/API traffic or user-specific data.
   if (url.pathname.includes("/rest/") || url.pathname.includes("/auth/") || url.pathname.includes("/storage/")) return;
 
   if (request.mode === "navigate") {
@@ -41,8 +43,9 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request).then((response) => {
         if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          event.waitUntil(
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, response.clone()))
+          );
         }
         return response;
       }).catch(async () => {
