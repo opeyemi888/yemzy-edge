@@ -239,7 +239,7 @@ button { cursor: pointer; }
   .activity-panel { padding: 15px 13px; margin-top: 14px; }
   .empty-activity { padding: 12px; align-items: flex-start; }
   .dashboard-footer { font-size: 8px; gap: 10px; }
-  .mobile-bottom-nav { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; height: 70px; padding: 7px 5px max(7px,env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); border-top: 1px solid #e7e8f1; background: rgba(255,255,255,.97); backdrop-filter: blur(12px); }
+  .mobile-bottom-nav { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; height: 70px; padding: 7px 5px max(7px,env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); border-top: 1px solid #e7e8f1; background: rgba(255,255,255,.97); backdrop-filter: blur(12px); }
   .mobile-nav-item { min-width:0; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #9293a4; font-size: 8px; }
   .mobile-nav-item.active { color: var(--indigo); font-weight: 700; }
   .mobile-nav-icon { font-size: 20px; line-height: 1; }
