@@ -599,3 +599,8 @@
 }
 
 /* Five clear destinations on the mobile bottom bar. */
+
+.plan-delete-button,.companion-delete-button { min-height:34px; padding:0 11px; border:1px solid #efcfd2; border-radius:8px; background:#fff7f7; color:#a33c46; font-size:9px; font-weight:800; cursor:pointer; }
+.plan-delete-button:hover,.companion-delete-button:hover { border-color:#d99aa1; background:#fff0f1; }
+.plan-delete-button:disabled,.companion-delete-button:disabled { opacity:.5; cursor:not-allowed; }
+.companion-delete-button { margin-left:auto; }
