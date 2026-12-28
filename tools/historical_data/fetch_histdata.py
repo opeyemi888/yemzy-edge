@@ -165,7 +165,7 @@ def assess_month_coverage(timestamps: Iterable, start: date, end: date) -> dict:
 def inspect_provider_archive(path: Path) -> dict:
     """Inspect the untouched provider ZIP and report its actual CSV date range."""
     details = {
-        "file": str(path),
+        "rawArchiveRetained": False,
         "bytes": path.stat().st_size if path.exists() else 0,
         "sha256": hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None,
         "validZip": False,
@@ -225,6 +225,8 @@ def capture_provider_archives(output: Path, symbol: str, label: str, attempt: in
             details = inspect_provider_archive(archive_path)
             details["httpStatus"] = response.status_code
             details["responseUrl"] = response.url
+            archive_path.unlink(missing_ok=True)
+            details["rawArchiveStorage"] = "ephemeral-runner-only; raw ZIP excluded from artifact"
             captured.append(details)
             print(
                 f"Captured raw provider response for {symbol} {label} attempt {attempt}: "
