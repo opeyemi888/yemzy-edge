@@ -1215,3 +1215,7 @@ button { cursor: pointer; }
   .companion-history-row { align-items:flex-start; flex-wrap:wrap; }
   .companion-pip-panel { width:min(330px,calc(100vw - 16px)); }
 }
+
+
+/* Seven-item mobile navigation with Companion enabled. */
+@media (max-width: 650px) { .mobile-bottom-nav { grid-template-columns: repeat(7, minmax(0, 1fr)); } .mobile-nav-item { min-width: 0; font-size: 7.5px; } .mobile-nav-icon { font-size: 17px; } }
