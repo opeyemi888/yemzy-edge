@@ -473,6 +473,11 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
                 <strong>Trading Companion</strong><span className="workspace-description">Build your own interactive checklist and activate it before analysis.</span>
                 <span className="workspace-state">Open Companion Studio</span>
               </button>
+              <button className="workspace-card backtesting-home-card" type="button" onClick={() => selectSection("Backtesting")}>
+                <span className="workspace-icon">◷</span><span className="card-arrow">↗</span>
+                <strong>Backtesting</strong><span className="workspace-description">Replay historical market data and test your trading decisions.</span>
+                <span className="workspace-state">Open Backtesting workspace</span>
+              </button>
               <button className="workspace-card market-card" type="button" onClick={() => selectSection("Markets")}>
                 <span className="workspace-icon">⌁</span><span className="card-arrow">↗</span>
                 <strong>Explore markets</strong><span className="workspace-description">Your market charts and analysis will live here.</span>
