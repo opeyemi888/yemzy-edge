@@ -32,42 +32,20 @@ permissions:
 
 jobs:
   download:
-    name: Batch ${{ matrix.batch.id }} — ${{ matrix.batch.symbols }}
-    if: ${{ inputs.batch == 'all' || inputs.batch == matrix.batch.id }}
+    name: Batch ${{ matrix.batch }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
     strategy:
       fail-fast: false
       max-parallel: 11
       matrix:
-        batch:
-          - id: "01"
-            symbols: "EURUSD,EURCHF,EURGBP,EURJPY,EURAUD,USDCAD"
-          - id: "02"
-            symbols: "USDCHF,USDJPY,USDMXN,GBPCHF,GBPJPY,GBPUSD"
-          - id: "03"
-            symbols: "AUDJPY,AUDUSD,CHFJPY,NZDJPY,NZDUSD,XAUUSD"
-          - id: "04"
-            symbols: "EURCAD,AUDCAD,CADJPY,EURNZD,GRXEUR,NZDCAD"
-          - id: "05"
-            symbols: "SGDJPY,USDHKD,USDNOK,USDTRY,XAUAUD,AUDCHF"
-          - id: "06"
-            symbols: "AUXAUD,EURHUF,EURPLN,FRXEUR,HKXHKD,NZDCHF"
-          - id: "07"
-            symbols: "SPXUSD,USDHUF,USDPLN,USDZAR,XAUCHF,ZARJPY"
-          - id: "08"
-            symbols: "BCOUSD,ETXEUR,CADCHF,EURDKK,EURNOK,EURTRY"
-          - id: "09"
-            symbols: "GBPCAD,NSXUSD,UKXGBP,USDDKK,USDSGD,XAGUSD"
-          - id: "10"
-            symbols: "XAUGBP,EURCZK,EURSEK,GBPAUD,GBPNZD,JPXJPY"
-          - id: "11"
-            symbols: "UDXUSD,USDCZK,USDSEK,WTIUSD,XAUEUR,AUDNZD"
+        batch: ${{ fromJSON(inputs.batch == 'all' && '["01","02","03","04","05","06","07","08","09","10","11"]' || format('["{0}"]', inputs.batch)) }}
     env:
       SUPABASE_URL: https://xurhxawjyzqfiboouoci.supabase.co
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       HISTDATA_BUCKET: edge-historical-private
       END_DATE: ${{ inputs.end_date }}
+      BATCH_ID: ${{ matrix.batch }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -85,8 +63,22 @@ jobs:
         run: python -m pip install --upgrade pip histdata-fetcher requests
       - name: Download each instrument from its own earliest configured month
         run: |
+          case "$BATCH_ID" in
+            "01") SYMBOLS="EURUSD,EURCHF,EURGBP,EURJPY,EURAUD,USDCAD" ;;
+            "02") SYMBOLS="USDCHF,USDJPY,USDMXN,GBPCHF,GBPJPY,GBPUSD" ;;
+            "03") SYMBOLS="AUDJPY,AUDUSD,CHFJPY,NZDJPY,NZDUSD,XAUUSD" ;;
+            "04") SYMBOLS="EURCAD,AUDCAD,CADJPY,EURNZD,GRXEUR,NZDCAD" ;;
+            "05") SYMBOLS="SGDJPY,USDHKD,USDNOK,USDTRY,XAUAUD,AUDCHF" ;;
+            "06") SYMBOLS="AUXAUD,EURHUF,EURPLN,FRXEUR,HKXHKD,NZDCHF" ;;
+            "07") SYMBOLS="SPXUSD,USDHUF,USDPLN,USDZAR,XAUCHF,ZARJPY" ;;
+            "08") SYMBOLS="BCOUSD,ETXEUR,CADCHF,EURDKK,EURNOK,EURTRY" ;;
+            "09") SYMBOLS="GBPCAD,NSXUSD,UKXGBP,USDDKK,USDSGD,XAGUSD" ;;
+            "10") SYMBOLS="XAUGBP,EURCZK,EURSEK,GBPAUD,GBPNZD,JPXJPY" ;;
+            "11") SYMBOLS="UDXUSD,USDCZK,USDSEK,WTIUSD,XAUEUR,AUDNZD" ;;
+            *) echo "::error::Unknown batch ID: $BATCH_ID"; exit 1 ;;
+          esac
           python tools/historical_data/fetch_histdata.py \
-            --symbols "${{ matrix.batch.symbols }}" \
+            --symbols "$SYMBOLS" \
             --end-date "$END_DATE" \
             --output ./private-histdata-output \
             --acknowledge-personal-private-use
@@ -121,7 +113,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: yemzy-edge-historical-data-batch-${{ matrix.batch.id }}-diagnostics
+          name: yemzy-edge-historical-data-batch-${{ matrix.batch }}-diagnostics
           path: |
             private-histdata-output/download_report.json
             private-histdata-output/*/*/*_manifest.json
