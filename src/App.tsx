@@ -290,7 +290,7 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
           {navigation.map((item) => (
             <button key={item.label} className={active === item.label ? "nav-item active" : "nav-item"} onClick={() => selectSection(item.label)} type="button">
               <span className="nav-icon">{item.icon}</span><span>{item.label}</span>
-              {item.label !== "Home" && item.label !== "Journal" && item.label !== "Backtesting" && <small>Coming soon</small>}
+              {item.label !== "Home" && item.label !== "Journal" && item.label !== "Backtesting" && item.label !== "Companion" && <small>Coming soon</small>}
             </button>
           ))}
         </nav>
