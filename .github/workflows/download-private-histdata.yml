@@ -11,12 +11,12 @@ on:
       end_date:
         description: "Last date to request (YYYY-MM-DD)"
         required: true
-        default: "2026-11-30"
+        default: "2026-10-31"
         type: string
       start_date_override:
         description: "Start date for the one-month validation test (YYYY-MM-DD)"
         required: true
-        default: "2026-11-01"
+        default: "2026-10-01"
         type: string
 
 permissions:
