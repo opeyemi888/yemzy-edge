@@ -6,9 +6,10 @@ import AddTradeJournal from "./components/AddTradeJournal";
 import TradeHistory from "./components/TradeHistory";
 import TradingCalendar from "./components/TradingCalendar";
 import BacktestingWorkspace from "./components/BacktestingWorkspace";
+import Companion from "./components/Companion";
 
 type AuthMode = "login" | "signup" | "recovery";
-type Section = "Home" | "Markets" | "Plans" | "Journal" | "Backtesting" | "More";
+type Section = "Home" | "Markets" | "Companion" | "Plans" | "Journal" | "Backtesting" | "More";
 
 const inspirations = [
   { title: "Every day is a new beginning.", meaning: "A new sunrise brings another opportunity to learn, improve and grow.", image: "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1200&q=85", alt: "Golden sunrise over a peaceful landscape" },
@@ -38,6 +39,7 @@ function greetingForNow() {
 const navigation: { label: Section; icon: string }[] = [
   { label: "Home", icon: "⌂" },
   { label: "Markets", icon: "⌁" },
+  { label: "Companion", icon: "✦" },
   { label: "Plans", icon: "▤" },
   { label: "Journal", icon: "▧" },
   { label: "Backtesting", icon: "◷" },
@@ -85,6 +87,7 @@ function routeFromPath(pathname: string): EdgeRoute {
     return { active: "Journal", journalPage: requestedPage && pages.includes(requestedPage) ? requestedPage : "overview" };
   }
   if (section === "markets") return { active: "Markets", journalPage: "overview" };
+  if (section === "companion") return { active: "Companion", journalPage: "overview" };
   if (section === "backtesting") return { active: "Backtesting", journalPage: "overview" };
   if (section === "plans") return { active: "Plans", journalPage: "overview" };
   if (section === "more") return { active: "More", journalPage: "overview" };
@@ -270,7 +273,7 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
     : session.user.email?.split("@")[0] || "Trader";
 
   function selectSection(section: Section) {
-    const paths: Record<Section, string> = { Home: "/", Markets: "/markets", Plans: "/plans", Journal: "/journal", Backtesting: "/backtesting", More: "/more" };
+    const paths: Record<Section, string> = { Home: "/", Markets: "/markets", Companion: "/companion", Plans: "/plans", Journal: "/journal", Backtesting: "/backtesting", More: "/more" };
     onNavigateRoute(paths[section]);
   }
 
@@ -391,7 +394,9 @@ function Dashboard({ session, onLogout, route, onNavigateRoute }: { session: Ses
           </>
         )}
 
-        {active === "Backtesting" ? (
+        {active === "Companion" ? (
+          <div className="dashboard-content"><Companion userId={session.user.id} /></div>
+        ) : active === "Backtesting" ? (
           <div className="dashboard-content"><BacktestingWorkspace /></div>
         ) : active === "Journal" ? (
           <div className="dashboard-content"><JournalWorkspace page={journalPage} onNavigate={selectJournalPage} onBack={() => selectJournalPage("overview")} /></div>
