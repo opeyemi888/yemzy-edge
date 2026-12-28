@@ -1,4 +1,5 @@
 # Keep preview deployments initiated from the approved development branch.
+# Integration preview refresh: expose Backtesting entry point on mobile and Home.
 name: Deploy YEMZY EDGE development and integration previews
 run-name: Deploy EDGE previews #${{ github.run_number }}
 
