@@ -27,7 +27,7 @@ type Companion = {
 };
 type SessionRecord = {
   id: string;
-  companion_id: string;
+  companion_id: string | null;
   device_id: string;
   companion_version: number;
   companion_snapshot: {
@@ -374,6 +374,24 @@ export default function Companion({ userId }: { userId: string }) {
     setBusy(false);
   }
 
+
+  async function deleteCompanion(companion: Companion) {
+    const confirmed = window.confirm(`Permanently delete "${companion.name}"? This cannot be undone. Past and active session records, answers and journal entries will be preserved as historical records.`);
+    if (!confirmed) return;
+    setBusy(true);
+    setError("");
+    const { error: deleteError } = await supabase.from("edge_companions")
+      .delete().eq("id", companion.id).eq("user_id", userId);
+    if (deleteError) {
+      setError(deleteError.message || "This Companion could not be deleted.");
+      setBusy(false);
+      return;
+    }
+    setCompanions((current) => current.filter((item) => item.id !== companion.id));
+    setNotice("Companion permanently deleted. Its session history and recorded answers have been preserved.");
+    setBusy(false);
+  }
+
   async function startSession(companion: Companion) {
     if (activeSession) { setError("Finish your active Companion session before starting another on this device."); return; }
     setBusy(true);
@@ -671,6 +689,7 @@ export default function Companion({ userId }: { userId: string }) {
                 <button type="button" className="companion-outline-button" onClick={() => editCompanion(companion)}>Edit</button>
                 <button type="button" className="companion-outline-button" onClick={() => duplicateCompanion(companion)}>Duplicate</button>
                 <button type="button" className="companion-icon-button" disabled={busy} onClick={() => void changeStatus(companion, companion.status === "active" ? "archived" : "active")} aria-label={companion.status === "active" ? "Archive Companion" : "Restore Companion"}>{companion.status === "active" ? "Archive" : "Restore"}</button>
+                <button type="button" className="companion-delete-button" disabled={busy} onClick={() => void deleteCompanion(companion)}>Delete permanently</button>
               </div>
             </article>;
           })}
