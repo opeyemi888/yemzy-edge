@@ -8,9 +8,14 @@ from __future__ import annotations
 
 import argparse
 import calendar
+import csv
+import hashlib
+import io
 import json
 import sys
 import tempfile
+import zipfile
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Iterable
@@ -157,6 +162,90 @@ def assess_month_coverage(timestamps: Iterable, start: date, end: date) -> dict:
     }
 
 
+def inspect_provider_archive(path: Path) -> dict:
+    """Inspect the untouched provider ZIP and report its actual CSV date range."""
+    details = {
+        "file": str(path),
+        "bytes": path.stat().st_size if path.exists() else 0,
+        "sha256": hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None,
+        "validZip": False,
+        "members": [],
+        "csvRows": 0,
+        "firstRawTimestamp": None,
+        "lastRawTimestamp": None,
+        "zipError": None,
+    }
+    if not path.exists() or details["bytes"] == 0:
+        return details
+    try:
+        with zipfile.ZipFile(path) as archive:
+            details["validZip"] = True
+            details["members"] = archive.namelist()
+            bad_member = archive.testzip()
+            if bad_member:
+                details["zipError"] = f"corrupt member: {bad_member}"
+            csv_names = [name for name in archive.namelist() if name.lower().endswith(".csv")]
+            if csv_names:
+                with archive.open(csv_names[0]) as raw, io.TextIOWrapper(raw, encoding="utf-8", errors="replace", newline="") as handle:
+                    reader = csv.reader(handle)
+                    first = last = None
+                    count = 0
+                    for row in reader:
+                        if not row:
+                            continue
+                        stamp = row[0].strip()
+                        if not stamp:
+                            continue
+                        first = stamp if first is None else first
+                        last = stamp
+                        count += 1
+                    details["csvRows"] = count
+                    details["firstRawTimestamp"] = first
+                    details["lastRawTimestamp"] = last
+    except (OSError, zipfile.BadZipFile, RuntimeError) as exc:
+        details["zipError"] = str(exc)
+    return details
+
+
+@contextmanager
+def capture_provider_archives(output: Path, symbol: str, label: str, attempt: int):
+    """Save the exact get.php response bytes before histdata-fetcher parses them."""
+    import requests
+
+    archive_dir = output / "raw-provider-archives" / symbol / label
+    archive_dir.mkdir(parents=True, exist_ok=True)
+    captured = []
+    original_post = requests.Session.post
+
+    def capture_post(session, url, *args, **kwargs):
+        response = original_post(session, url, *args, **kwargs)
+        if str(url).rstrip("/").lower().endswith("/get.php"):
+            archive_path = archive_dir / f"attempt-{attempt}.zip"
+            archive_path.write_bytes(response.content)
+            details = inspect_provider_archive(archive_path)
+            details["httpStatus"] = response.status_code
+            details["responseUrl"] = response.url
+            captured.append(details)
+            print(
+                f"Captured raw provider response for {symbol} {label} attempt {attempt}: "
+                f"{details['bytes']} bytes; valid ZIP={details['validZip']}; "
+                f"CSV rows={details['csvRows']}; last raw timestamp={details['lastRawTimestamp']}",
+                flush=True,
+            )
+        return response
+
+    with patch_session_post(requests, capture_post):
+        yield captured
+
+
+@contextmanager
+def patch_session_post(requests_module, replacement):
+    """Temporarily intercept requests.Session.post without changing the package."""
+    from unittest.mock import patch
+    with patch.object(requests_module.Session, "post", new=replacement):
+        yield
+
+
 def fetch_range(symbol: str, start: date, end: date, output: Path, resume: bool = True) -> list[dict]:
     try:
         from histdata_fetcher import fetch_data
@@ -181,14 +270,18 @@ def fetch_range(symbol: str, start: date, end: date, output: Path, resume: bool 
         # the monthly request twice before preserving it as explicitly partial.
         for attempt in range(1, 4):
             try:
-                result = fetch_data(
-                    pair=symbol,
-                    start_date=month_start.isoformat(),
-                    end_date=month_end.isoformat(),
-                    timeframe="tick",
-                    output_format=None,
-                    max_workers=1,
-                )
+                with capture_provider_archives(output, symbol, label, attempt) as archive_capture:
+                    result = fetch_data(
+                        pair=symbol,
+                        start_date=month_start.isoformat(),
+                        end_date=month_end.isoformat(),
+                        timeframe="tick",
+                        output_format=None,
+                        max_workers=1,
+                    )
+                provider_archive = archive_capture[-1] if archive_capture else {
+                    "validZip": False, "zipError": "no get.php response was captured"
+                }
                 if not result.ok:
                     fetch_errors.extend(str(item) for item in result.failed_periods)
                     break
@@ -237,6 +330,7 @@ def fetch_range(symbol: str, start: date, end: date, output: Path, resume: bool 
             manifest["providerPeriod"] = label
             manifest["providerFetchMethod"] = "histdata-fetcher community client; sequential monthly request"
             manifest["coverage"] = coverage or {"status": "incomplete", "reason": "coverage_not_assessed"}
+            manifest["providerArchive"] = provider_archive
             status = "ingested" if manifest["coverage"]["status"] == "complete" else "partial"
             (month_output / f"{symbol}_manifest.json").write_text(
                 json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
@@ -244,6 +338,7 @@ def fetch_range(symbol: str, start: date, end: date, output: Path, resume: bool 
             summaries.append({
                 "month": label, "status": status,
                 "coverage": manifest["coverage"],
+                "providerArchive": provider_archive,
                 "tickCount": count, "candleCount": manifest["candleCount"],
                 "output": str(month_output / manifest["dataFile"]),
                 "manifest": str(month_output / f"{symbol}_manifest.json"),
