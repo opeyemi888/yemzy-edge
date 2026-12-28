@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       symbols:
-        description: "Comma-separated instrument batch (use smaller batches for long history)"
+        description: "Test batch — keep this to the approved instrument(s)"
         required: true
-        default: "EURUSD,GBPUSD,USDJPY,USDCHF,USDCAD,AUDUSD"
+        default: "EURUSD"
         type: string
       end_date:
         description: "Last date to request (YYYY-MM-DD)"
@@ -14,9 +14,9 @@ on:
         default: "2026-11-30"
         type: string
       start_date_override:
-        description: "Optional common start date override (leave blank for each instrument's earliest listed month)"
-        required: false
-        default: ""
+        description: "Start date for the one-month validation test (YYYY-MM-DD)"
+        required: true
+        default: "2026-11-01"
         type: string
 
 permissions:
@@ -35,7 +35,7 @@ jobs:
           python-version: "3.12"
       - name: Install downloader
         run: python -m pip install --upgrade pip histdata-fetcher
-      - name: Download selected instruments from their earliest listed months
+      - name: Download selected instruments for the approved date window
         run: |
           args=(
             --symbols "${{ inputs.symbols }}"
