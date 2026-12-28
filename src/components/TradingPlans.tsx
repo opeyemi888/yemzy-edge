@@ -213,6 +213,27 @@ export default function TradingPlans({ userId }: Props) {
     setBusy(false);
   }
 
+
+  async function deletePlan(plan: TradingPlan) {
+    const confirmed = window.confirm(`Permanently delete "${plan.name}"? This cannot be undone. Any linked Companion will become independent, and past session/journal records will remain.`);
+    if (!confirmed) return;
+    setBusy(true);
+    setError("");
+    const { error: deleteError } = await supabase.from("trading_plans")
+      .delete().eq("id", plan.id).eq("user_id", userId);
+    if (deleteError) {
+      setError(deleteError.message || "This trading plan could not be deleted.");
+      setBusy(false);
+      return;
+    }
+    setPlans((current) => current.filter((item) => item.id !== plan.id));
+    setSelectedPlan(null);
+    setEditingId(null);
+    setNotice("Trading plan permanently deleted. Existing session records have been preserved.");
+    setView("list");
+    setBusy(false);
+  }
+
   function openPlan(plan: TradingPlan) {
     setSelectedPlan(plan);
     setView("detail");
@@ -360,6 +381,7 @@ export default function TradingPlans({ userId }: Props) {
             {selectedPlan.status !== "active" && <button type="button" disabled={busy} onClick={() => changePlanStatus(selectedPlan, "active")}>Set active</button>}
             {selectedPlan.status === "active" && <button type="button" disabled={busy} onClick={() => changePlanStatus(selectedPlan, "paused")}>Pause plan</button>}
             {selectedPlan.status !== "archived" && <button type="button" disabled={busy} onClick={() => changePlanStatus(selectedPlan, "archived")}>Archive</button>}
+            <button type="button" className="plan-delete-button" disabled={busy} onClick={() => void deletePlan(selectedPlan)}>Delete permanently</button>
           </div>
           {selectedPlan.interpretation ? (
             <>
