@@ -11,7 +11,7 @@ import calendar
 import json
 import sys
 import tempfile
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Iterable
 
@@ -121,7 +121,7 @@ def assess_month_coverage(timestamps: Iterable, start: date, end: date) -> dict:
     while cursor <= end:
         if cursor.weekday() < 5:
             weekdays.append(cursor)
-        cursor += __import__("datetime").timedelta(days=1)
+        cursor += timedelta(days=1)
 
     covered = [day for day in weekdays if day in observed_dates]
     first_observed = min(observed_dates) if observed_dates else None
@@ -138,10 +138,10 @@ def assess_month_coverage(timestamps: Iterable, start: date, end: date) -> dict:
     first_index = weekdays.index(covered[0])
     last_index = len(weekdays) - 1 - weekdays.index(covered[-1])
     ratio = len(covered) / len(weekdays)
-    complete = ratio >= 0.80 and first_index <= 1 and last_index <= 1
+    complete = ratio >= 0.90 and first_index <= 1 and last_index <= 1
     reasons = []
-    if ratio < 0.80:
-        reasons.append("weekday_coverage_below_80_percent")
+    if ratio < 0.90:
+        reasons.append("weekday_coverage_below_90_percent")
     if first_index > 1:
         reasons.append("missing_month_start_coverage")
     if last_index > 1:
